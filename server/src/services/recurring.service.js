@@ -1,83 +1,47 @@
-const Recurring = require('../models/Recurring');
-const Task = require('../models/Task');
-const Transaction = require('../models/Transaction');
-const Category = require('../models/Category');
+const dayjs = require("dayjs");
+const Recurring = require("../models/Recurring");
+const Transaction = require("../models/Transaction");
 
-function addByRule(date, rule) {
-  const d = new Date(date);
-  if (rule === 'daily') d.setUTCDate(d.getUTCDate() + 1);
-  if (rule === 'weekly') d.setUTCDate(d.getUTCDate() + 7);
-  if (rule === 'monthly') d.setUTCMonth(d.getUTCMonth() + 1);
-  return d;
-}
-
-async function materializeTask(userId, tpl) {
-  // tpl: { title, description, priority, status, dueOffsetDays, tags }
-  const payload = {
-    userId,
-    title: tpl.title || 'Recurring Task',
-    description: tpl.description || '',
-    priority: tpl.priority || 'medium',
-    status: tpl.status || 'todo',
-    tags: Array.isArray(tpl.tags) ? tpl.tags : []
-  };
-  if (typeof tpl.dueOffsetDays === 'number') {
-    const due = new Date();
-    due.setUTCDate(due.getUTCDate() + tpl.dueOffsetDays);
-    payload.dueDate = due;
+function nextFrom(date, frequency) {
+  const d = dayjs(date);
+  switch (frequency) {
+    case "daily":   return d.add(1, "day").toDate();
+    case "weekly":  return d.add(1, "week").toDate();
+    case "monthly": return d.add(1, "month").toDate();
+    case "yearly":  return d.add(1, "year").toDate();
+    default:        return d.add(1, "day").toDate();
   }
-  return Task.create(payload);
-}
-
-async function materializeExpense(userId, tpl) {
-  // tpl: { type, amount, categoryId, note, dateOffsetDays, attachmentUrl }
-  const cat = await Category.findOne({ _id: tpl.categoryId, userId });
-  if (!cat) throw new Error('Recurring template: categoryId invalid');
-  if (cat.kind !== tpl.type) throw new Error('Recurring template: type mismatch');
-
-  const payload = {
-    userId,
-    type: tpl.type,
-    amount: Number(tpl.amount) || 0,
-    categoryId: tpl.categoryId,
-    note: tpl.note || 'Recurring',
-    date: new Date(),
-    attachmentUrl: tpl.attachmentUrl || ''
-  };
-  if (typeof tpl.dateOffsetDays === 'number') {
-    const dt = new Date();
-    dt.setUTCDate(dt.getUTCDate() + tpl.dateOffsetDays);
-    payload.date = dt;
-  }
-  return Transaction.create(payload);
 }
 
 async function runRecurringOnce() {
-  // Lấy các recurring đến hạn trong 1 phút trở lại (chống trễ) và active
-  const now = new Date();
-  const due = await Recurring.find({
-    active: true,
-    nextRun: { $lte: now }
-  }).limit(50); // tránh tạo quá nhiều 1 lượt
+  const now = dayjs();
+  const dueList = await Recurring.find({
+    nextRun: { $lte: now.toDate() },
+    $or: [{ endDate: { $exists: false } }, { endDate: { $gte: now.toDate() } }],
+  }).lean(false);
 
-  for (const r of due) {
-    try {
-      if (r.scope === 'task') {
-        await materializeTask(r.userId, r.template);
-      } else if (r.scope === 'expense') {
-        await materializeExpense(r.userId, r.template);
-      }
-      r.lastRun = now;
-      r.nextRun = addByRule(r.nextRun, r.rule);
-      await r.save();
-    } catch (e) {
-      // Nếu lỗi, có thể ghi log hoặc tắt recurring để tránh lặp lỗi
-      console.error('Recurring failed:', r._id.toString(), e.message);
-      // r.active = false; await r.save();
+  let processed = 0;
+
+  for (const r of dueList) {
+    await Transaction.create({
+      userId: r.userId,
+      categoryId: r.categoryId,
+      type: r.type,
+      amount: r.amount,
+      note: r.note || "(Recurring)",
+      date: now.toDate(),
+    });
+
+    let next = nextFrom(r.nextRun, r.frequency);
+    while (dayjs(next).isSameOrBefore(now)) {
+      next = nextFrom(next, r.frequency);
     }
+    r.nextRun = next;
+    await r.save();
+    processed++;
   }
 
-  return { processed: due.length };
+  return { processed, at: now.toISOString() };
 }
 
-module.exports = { runRecurringOnce };
+module.exports = { runRecurringOnce, nextFrom };

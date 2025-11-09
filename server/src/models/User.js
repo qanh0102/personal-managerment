@@ -7,6 +7,10 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 6 },
     name: { type: String, required: true },
     avatarUrl: { type: String },
+
+    // quên mật khẩu
+    resetToken: { type: String, default: null },
+    resetTokenExp: { type: Date, default: null },
   },
   { timestamps: true }
 );

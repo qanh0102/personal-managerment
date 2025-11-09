@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createCategory, listCategories } from "@/lib/categories";
+import { listCategories, type Category } from "@/lib/categories";
 import type { Transaction, TransactionUpsert, TxKind } from "@/lib/transactions";
-
-type Cat = { _id: string; name: string; type: TxKind };
 
 export default function TransactionForm({
   initial,
@@ -22,17 +20,28 @@ export default function TransactionForm({
   const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState<string>("");
 
-  // vẫn giữ cats để khớp tên -> id (tránh tạo trùng) nhưng KHÔNG hiển thị gợi ý
-  const [cats, setCats] = useState<Cat[]>([]);
-  const [categoryInput, setCategoryInput] = useState<string>("");
+  const [cats, setCats] = useState<Category[]>([]);
   const [selectedCatId, setSelectedCatId] = useState<string>("");
 
-  async function loadCats(k: "income" | "expense") {
+  const [saving, setSaving] = useState(false);
+  const [loadingCats, setLoadingCats] = useState(false);
+
+  // Load danh mục theo loại Thu/Chi
+  async function loadCats(k: TxKind) {
+    setLoadingCats(true);
     try {
-      const data = await listCategories({ type: k, limit: 200 });
-      setCats((data || []).map((c: any) => ({ _id: c._id, name: c.name, type: k })));
+      const data = await listCategories({ type: k, limit: 200 } as any);
+      setCats(Array.isArray(data) ? data : []);
+      if (!Array.isArray(data) || data.length === 0) {
+        setSelectedCatId("");
+      } else {
+        setSelectedCatId((prev) => prev || String(data[0]._id));
+      }
     } catch {
       setCats([]);
+      setSelectedCatId("");
+    } finally {
+      setLoadingCats(false);
     }
   }
 
@@ -47,63 +56,53 @@ export default function TransactionForm({
       setAmount(0);
       setDate(new Date().toISOString().slice(0, 10));
       setNote("");
-      setCategoryInput("");
       setSelectedCatId("");
       return;
     }
 
-    const k: TxKind = (initial.kind ?? (initial as any).type) === "income" ? "income" : "expense";
+    const k: TxKind =
+      ((initial as any).kind ?? (initial as any).type) === "income" ? "income" : "expense";
     setKind(k);
-    setAmount(Number(initial.amount || 0));
-    setDate(new Date(initial.date).toISOString().slice(0, 10));
-    setNote(initial.note || "");
+    setAmount(Number((initial as any).amount || 0));
+    setDate(new Date((initial as any).date).toISOString().slice(0, 10));
+    setNote((initial as any).note || "");
 
-    if (initial.categoryId && typeof initial.categoryId === "object") {
-      setSelectedCatId(initial.categoryId._id);
-      setCategoryInput(initial.categoryId.name || "");
+    if ((initial as any).categoryId && typeof (initial as any).categoryId === "object") {
+      setSelectedCatId(String((initial as any).categoryId._id));
     } else {
-      setSelectedCatId(String(initial.categoryId || ""));
-      setCategoryInput((initial as any).categoryName || "");
+      setSelectedCatId(String((initial as any).categoryId || ""));
     }
   }, [initial]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!selectedCatId) {
+      alert("Vui lòng chọn danh mục");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload: TransactionUpsert = {
+        kind,
+        amount: Number(amount || 0),
+        date: new Date(date).toISOString(),
+        note: note || "",
+        categoryId: selectedCatId,
+      };
 
-    let finalCategoryId = selectedCatId;
-
-    // nếu người dùng chỉ nhập tên, thử khớp tên -> id, nếu chưa có thì tạo mới (giữ nguyên logic cũ)
-    if (!finalCategoryId && categoryInput.trim()) {
-      const existed = cats.find(
-        (c) => c.name.trim().toLowerCase() === categoryInput.trim().toLowerCase()
-      );
-      if (existed) {
-        finalCategoryId = existed._id;
+      if (initial && (initial as any)._id) {
+        const { updateTransaction } = await import("@/lib/transactions");
+        await updateTransaction((initial as any)._id, payload);
       } else {
-        const created = await createCategory({ name: categoryInput.trim(), type: kind });
-        finalCategoryId = created._id;
-        setCats((prev) => [{ _id: created._id, name: created.name, type: kind }, ...prev]);
+        const { createTransaction } = await import("@/lib/transactions");
+        await createTransaction(payload);
       }
+
+      onSaved();
+      onClose();
+    } finally {
+      setSaving(false);
     }
-
-    const payload: TransactionUpsert = {
-      kind,
-      amount: Number(amount || 0),
-      date: new Date(date).toISOString(),
-      note: note || "",
-      categoryId: finalCategoryId,
-    };
-
-    if (initial && (initial as any)._id) {
-      const { updateTransaction } = await import("@/lib/transactions");
-      await updateTransaction((initial as any)._id, payload);
-    } else {
-      const { createTransaction } = await import("@/lib/transactions");
-      await createTransaction(payload);
-    }
-
-    onSaved();
-    onClose();
   }
 
   if (!open) return null;
@@ -116,12 +115,12 @@ export default function TransactionForm({
           <div>
             <label className="text-sm">Loại</label>
             <select
-              className="mt-1 w-full rounded border px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
               value={kind}
               onChange={(e) => setKind(e.target.value as TxKind)}
             >
-              <option value="expense">Chi</option>
               <option value="income">Thu</option>
+              <option value="expense">Chi</option>
             </select>
           </div>
 
@@ -130,7 +129,7 @@ export default function TransactionForm({
             <input
               type="number"
               min={0}
-              className="mt-1 w-full rounded border px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
               value={amount}
               onChange={(e) => setAmount(Number(e.target.value))}
               required
@@ -138,19 +137,25 @@ export default function TransactionForm({
           </div>
         </div>
 
-        {/* Danh mục: chỉ input thường, KHÔNG gợi ý */}
+        {/* Danh mục */}
         <div>
           <label className="text-sm">Danh mục</label>
-          <input
-            className="mt-1 w-full rounded border px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
-            placeholder="Nhập danh mục…"
-            value={categoryInput}
-            onChange={(e) => {
-              setCategoryInput(e.target.value);
-              setSelectedCatId(""); // gõ tay thì bỏ chọn id cũ
-            }}
-            required
-          />
+          <select
+            value={selectedCatId}
+            onChange={(e) => setSelectedCatId(e.target.value)}
+            className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            {loadingCats && <option>Đang tải...</option>}
+            {!loadingCats && cats.length === 0 && (
+              <option value="">(Chưa có danh mục — hãy thêm ở trang “Danh mục”)</option>
+            )}
+            {!loadingCats &&
+              cats.map((c) => (
+                <option key={String(c._id)} value={String(c._id)}>
+                  {c.name}
+                </option>
+              ))}
+          </select>
         </div>
 
         {/* Ngày + Ghi chú */}
@@ -159,7 +164,7 @@ export default function TransactionForm({
             <label className="text-sm">Ngày</label>
             <input
               type="date"
-              className="mt-1 w-full rounded border px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
@@ -168,7 +173,7 @@ export default function TransactionForm({
           <div>
             <label className="text-sm">Ghi chú</label>
             <input
-              className="mt-1 w-full rounded border px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="(tuỳ chọn)"
@@ -177,11 +182,19 @@ export default function TransactionForm({
         </div>
 
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded border px-4 py-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded border border-white/10 px-4 py-2 text-gray-200 hover:bg-white/10"
+          >
             Hủy
           </button>
-          <button className="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500" type="submit">
-            Lưu
+          <button
+            className="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500 disabled:opacity-50"
+            type="submit"
+            disabled={saving}
+          >
+            {saving ? "Đang lưu..." : "Lưu"}
           </button>
         </div>
       </form>

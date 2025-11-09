@@ -1,49 +1,71 @@
 import api from "./api";
 
-export interface SummaryDto {
-  totals: { income: number; expense: number };
+export type TxKind = "income" | "expense";
+export type Granularity = "day" | "month";
+
+export type LinePoint = {
+  date: string;     
+  income: number;
+  expense: number;
+};
+
+export type Summary = {
+  totalIncome: number;
+  totalExpense: number;
   balance: number;
-  topExpenses: { categoryName: string; total: number }[];
+};
+
+export type CategorySlice = {
+  categoryId?: string;
+  categoryName?: string;
+  name?: string;
+  total?: number;
+  amount?: number;
+};
+
+/* Helper */
+function toMonthParam(input: string | { month?: string } | { from?: string; to?: string }) {
+  if (typeof input === "string") return { month: input };
+  return input || {};
 }
 
-export interface FlowPoint { date: string; total: number }
-export interface FlowDto { incomeSeries: FlowPoint[]; expenseSeries: FlowPoint[] }
+// Tổng thu/chi/balance theo tháng
+export async function getSummary(input: string | { month?: string }) {
+  const params = toMonthParam(input);
+  const res = await api.get("/reports/summary", { params });
+  const body = res.data;
 
-export async function getSummary(month: string): Promise<SummaryDto> {
-  const res = await api.get<{
-    totals: { income: number; expense: number };
-    balance: number;
-    topExpenses: { categoryName: string; total: number }[];
-  }>("/reports/summary", { params: { month } });
-
+  const totals = body?.totals || { income: body?.totalIncome || 0, expense: body?.totalExpense || 0 };
   return {
-    totals: res.data.totals || { income: 0, expense: 0 },
-    balance: res.data.balance ?? 0,
-    topExpenses: res.data.topExpenses || [],
-  };
+    totals,
+    balance: body?.balance ?? 0,
+    totalIncome: totals.income ?? 0,
+    totalExpense: totals.expense ?? 0,
+  } as Summary & { totals: { income: number; expense: number } };
 }
 
+// Dòng tiền theo ngày/tháng
 export async function getFlow(params: {
-  from?: string;
-  to?: string;
-  granularity?: "day" | "month";
-  month?: string; 
-}): Promise<FlowDto> {
-  const res = await api.get<{
-    incomeSeries: FlowPoint[];
-    expenseSeries: FlowPoint[];
-  }>("/reports/flow", { params });
-
-  return {
-    incomeSeries: res.data?.incomeSeries || [],
-    expenseSeries: res.data?.expenseSeries || [],
+  from: string; // YYYY-MM-DD
+  to: string;   // YYYY-MM-DD
+  granularity: Granularity;
+}) {
+  const res = await api.get("/reports/flow", { params });
+  return res.data as {
+    incomeSeries: { date: string; total: number }[];
+    expenseSeries: { date: string; total: number }[];
   };
 }
 
-export async function getExpenseByCategory(month: string) {
-  const res = await api.get<{ data: { categoryId: string; categoryName: string; total: number }[] }>(
-    "/reports/category-sum",
-    { params: { month, type: "expense" } }
-  );
-  return res.data.data || [];
+// Tổng theo danh mục (pie chart) theo tháng
+export async function getCategorySum(input: string | { month?: string; type: TxKind }) {
+  const params = typeof input === "string" ? { month: input, type: "expense" as TxKind } : input;
+  const res = await api.get("/reports/category-sum", { params });
+  return res.data as { data: { categoryName?: string; name?: string; total?: number }[] };
 }
+
+export const getOverview = getSummary;
+export const getExpenseByCategory = (month: string) =>
+  getCategorySum({ month, type: "expense" });
+export const getIncomeByCategory = (month: string) =>
+  getCategorySum({ month, type: "income" });

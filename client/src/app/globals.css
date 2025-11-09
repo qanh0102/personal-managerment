@@ -2,16 +2,50 @@
 
 html, body {
   height: 100%;
-  background: #f8fafc;
-  color: #0f172a;
+  background: #0f172a;   
+  color: #e2e8f0;        
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-.dark body {
-  background: #0f172a; 
-  color: #e2e8f0; 
+a { 
+  text-decoration: none; 
 }
 
-a { text-decoration: none; }
-a:hover { text-decoration: underline; }
+a:hover { 
+  text-decoration: underline; 
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  header, footer, .no-print {
+    display: none !important;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #111827 !important; 
+  }
+
+  .backdrop-blur, .shadow, .shadow-lg, .shadow-xl {
+    box-shadow: none !important;
+    filter: none !important;
+  }
+
+  * {
+    overflow: visible !important;
+  }
+
+  .page-break {
+    break-after: page;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.05); }
+}

@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Budget, BudgetUpsert, BudgetPeriod, createBudget, updateBudget } from "@/lib/budgets";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Budget,
+  BudgetUpsert,
+  BudgetPeriod,
+  createBudget,
+  updateBudget,
+} from "@/lib/budgets";
 import { createCategory, listCategories } from "@/lib/categories";
 import toast from "react-hot-toast";
+import MonthPicker from "@/components/MonthPicker";
 
 type Props = {
   open: boolean;
@@ -21,8 +28,14 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
 
   const [limitAmount, setLimitAmount] = useState<number>(0);
   const [period, setPeriod] = useState<BudgetPeriod>("monthly");
-  const [startMonth, setStartMonth] = useState<string>(new Date().toISOString().slice(0, 7));
+  const [startMonth, setStartMonth] = useState<string>(
+    new Date().toISOString().slice(0, 7)
+  );
 
+  const [showSuggest, setShowSuggest] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Load danh mục Chi
   useEffect(() => {
     if (!open) return;
     (async () => {
@@ -31,6 +44,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
     })();
   }, [open]);
 
+  // Prefill khi mở/sửa
   useEffect(() => {
     if (!open) return;
     if (initial) {
@@ -54,6 +68,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
     }
   }, [open, initial]);
 
+  // Gợi ý danh mục
   const suggestions = useMemo(() => {
     const q = categoryInput.trim().toLowerCase();
     if (!q) return cats.slice(0, 8);
@@ -63,8 +78,10 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
   const pickSuggestion = (c: Cat) => {
     setCategoryInput(c.name);
     setSelectedCatId(c._id);
+    setShowSuggest(false);
   };
 
+  // Submit
   async function submit(e: React.FormEvent) {
     e.preventDefault();
 
@@ -76,13 +93,18 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
       if (existed) {
         finalCategoryId = existed._id;
       } else {
-        const created = await createCategory({ name: categoryInput.trim(), type: "expense" });
+        const created = await createCategory({
+          name: categoryInput.trim(),
+          type: "expense",
+        });
         finalCategoryId = created._id;
+        setCats((prev) => [{ _id: created._id, name: created.name }, ...prev]);
       }
     }
 
     if (!finalCategoryId) {
       toast.error("Vui lòng nhập hoặc chọn danh mục");
+      inputRef.current?.focus();
       return;
     }
 
@@ -113,36 +135,56 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-zinc-900 p-5 shadow-xl">
+      <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-white/5 p-5 shadow-xl backdrop-blur">
+        {/* Header */}
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">{initial ? "Sửa ngân sách" : "Thêm ngân sách"}</h3>
-          <button className="rounded px-3 py-1 text-sm hover:bg-white/10" onClick={onClose}>
+          <h3 className="text-lg font-semibold">
+            {initial ? "Sửa ngân sách" : "Thêm ngân sách"}
+          </h3>
+          <button
+            className="rounded px-3 py-1 text-sm text-gray-300 hover:bg-white/10"
+            onClick={onClose}
+            aria-label="Đóng"
+          >
             ✕
           </button>
         </div>
 
+        {/* Form */}
         <form onSubmit={submit} className="space-y-4">
+          {/* Danh mục (Chi) */}
           <div>
-            <label className="text-sm">Danh mục (Chi)</label>
-            <div className="relative mt-1">
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-sm">Danh mục (Chi)</label>
+              <span className="text-xs text-gray-400">
+                Có thể gõ để tìm / tạo mới
+              </span>
+            </div>
+            <div className="relative">
               <input
-                className="w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2"
+                ref={inputRef}
+                className="w-full rounded-lg border border-white/10 bg-gray-800 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
                 placeholder="Nhập hoặc chọn danh mục…"
                 value={categoryInput}
                 onChange={(e) => {
                   setCategoryInput(e.target.value);
                   setSelectedCatId("");
                 }}
+                onFocus={() => setShowSuggest(true)}
+                onBlur={() => setTimeout(() => setShowSuggest(false), 120)}
                 required
+                aria-autocomplete="list"
+                aria-expanded={showSuggest}
               />
-              {categoryInput.length >= 0 && suggestions.length > 0 && (
-                <div className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded border border-zinc-700 bg-zinc-800 shadow">
+              {showSuggest && suggestions.length > 0 && (
+                <div className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-white/10 bg-gray-800/95 shadow-lg">
                   {suggestions.map((s) => (
                     <button
                       key={s._id}
                       type="button"
+                      onMouseDown={(ev) => ev.preventDefault()}
                       onClick={() => pickSuggestion(s)}
-                      className="block w-full px-3 py-2 text-left hover:bg-zinc-700"
+                      className="block w-full px-3 py-2 text-left text-gray-100 hover:bg-white/10"
                     >
                       {s.name}
                     </button>
@@ -152,23 +194,28 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
             </div>
           </div>
 
+          {/* Hạn mức */}
           <div>
-            <label className="text-sm">Hạn mức</label>
+            <label className="mb-1 block text-sm">Hạn mức</label>
             <input
               type="number"
               min={0}
-              className="mt-1 w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2"
+              className="w-full rounded-lg border border-white/10 bg-gray-800 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
               value={limitAmount}
               onChange={(e) => setLimitAmount(Number(e.target.value))}
               required
             />
+            <p className="mt-1 text-xs text-gray-400">
+              Nhập số tiền tối đa chi cho kỳ tương ứng.
+            </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          {/* Kỳ + Tháng áp dụng */}
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <label className="text-sm">Kỳ</label>
+              <label className="mb-1 block text-sm">Kỳ</label>
               <select
-                className="mt-1 w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2"
+                className="w-full rounded-lg border border-white/10 bg-gray-800 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
                 value={period}
                 onChange={(e) => setPeriod(e.target.value as BudgetPeriod)}
               >
@@ -179,22 +226,25 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
             </div>
 
             <div>
-              <label className="text-sm">Tháng áp dụng</label>
-              <input
-                type="month"
-                className="mt-1 w-full rounded border border-zinc-700 bg-zinc-800 px-3 py-2"
-                value={startMonth}
-                onChange={(e) => setStartMonth(e.target.value)}
-                required
-              />
+              <label className="mb-1 block text-sm">Tháng áp dụng</label>
+              {/* Đồng bộ UI với các trang khác */}
+              <MonthPicker value={startMonth} onChange={setStartMonth} />
             </div>
           </div>
 
+          {/* Actions */}
           <div className="mt-2 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="rounded-lg border px-4 py-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-white/10 px-4 py-2 text-gray-200 hover:bg-white/10"
+            >
               Hủy
             </button>
-            <button type="submit" className="rounded-lg bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500">
+            <button
+              type="submit"
+              className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500"
+            >
               {initial ? "Lưu thay đổi" : "Lưu"}
             </button>
           </div>
