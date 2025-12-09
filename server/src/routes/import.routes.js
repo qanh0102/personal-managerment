@@ -7,26 +7,23 @@ const Category = require('../models/Category');
 const Transaction = require('../models/Transaction');
 
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }); // 5MB
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 router.use(auth);
 
-// 1) Preview: parse CSV => map cột => trả mảng tạm
 router.post('/expenses/preview', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'Thiếu file CSV' });
 
-    // parse CSV: giả định có header: date, amount, type, category, note
     const text = req.file.buffer.toString('utf-8');
     const records = parse(text, { columns: true, skip_empty_lines: true, trim: true });
 
-    // map và normalize sơ bộ
     const rows = records.map((r, idx) => ({
       idx,
       date: r.date || '',
       amount: Number(r.amount || 0),
       type: (r.type || '').toLowerCase() === 'income' ? 'income' : 'expense',
-      categoryName: r.category || '', // sẽ map sang categoryId ở commit
+      categoryName: r.category || '', 
       note: r.note || ''
     }));
 
@@ -36,7 +33,6 @@ router.post('/expenses/preview', upload.single('file'), async (req, res) => {
   }
 });
 
-// 2) Commit: nhận rows[] từ client => map categoryName->categoryId => insert
 router.post('/expenses/commit', async (req, res) => {
   try {
     const { rows } = req.body;
@@ -46,18 +42,16 @@ router.post('/expenses/commit', async (req, res) => {
 
     // Lấy danh sách category của user, phục vụ map tên -> id
     const cats = await Category.find({ userId: req.userId });
-    const byKey = new Map(); // key: kind|name(lower)
+    const byKey = new Map(); 
     for (const c of cats) {
       byKey.set(`${c.kind}|${c.name.toLowerCase()}`, c._id.toString());
     }
 
-    // Chuyển rows thành payload insert
     const docs = [];
     for (const r of rows) {
       const key = `${r.type}|${(r.categoryName || '').toLowerCase()}`;
       const categoryId = byKey.get(key);
       if (!categoryId) {
-        // Nếu không tìm thấy category, bạn có thể bỏ qua hoặc tạo mới tại đây (tuỳ chọn)
         continue;
       }
       const d = {

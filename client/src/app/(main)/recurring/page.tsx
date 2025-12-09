@@ -1,8 +1,11 @@
-// client/src/app/recurring/page.tsx
 "use client";
 
 import { useEffect, useState } from "react";
 import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+import { motion } from "framer-motion";
+import toast from "react-hot-toast";
+
 import {
   listRecurring,
   deleteRecurring,
@@ -12,8 +15,27 @@ import {
   RecurringUpsert,
   getCategoryName,
 } from "@/lib/recurring";
+
 import RecurringForm from "@/components/recurring/RecurringForm";
-import toast from "react-hot-toast";
+
+dayjs.extend(customParseFormat);
+
+const parseDate = (value: any) => {
+  const d = dayjs(
+    value,
+    [
+      "YYYY-MM-DDTHH:mm:ssZ",
+      "YYYY-MM-DD HH:mm",
+      "YYYY-MM-DD",
+      "DD/MM/YYYY HH:mm",
+      "DD/MM/YYYY",
+      "MM/DD/YYYY HH:mm",
+      "MM/DD/YYYY",
+    ],
+    true
+  );
+  return d.isValid() ? d : dayjs(value); 
+};
 
 export default function RecurringPage() {
   const [rows, setRows] = useState<Recurring[]>([]);
@@ -33,108 +55,196 @@ export default function RecurringPage() {
     }
   }
 
-  useEffect(() => { fetchList(); }, []);
+  useEffect(() => {
+    fetchList();
+  }, []);
 
-  const onCreate = async (payload: RecurringUpsert) => {
-    try {
-      await createRecurring(payload);
-      toast.success("Đã thêm");
-      setOpenForm(false);
-      await fetchList();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || "Thêm thất bại");
-    }
+  const handleCreate = async (payload: RecurringUpsert) => {
+    await createRecurring(payload);
+    toast.success("Đã thêm định kỳ");
+    fetchList();
   };
 
-  const onUpdate = async (payload: RecurringUpsert) => {
+  const handleUpdate = async (payload: RecurringUpsert) => {
     if (!editing) return;
-    try {
-      await updateRecurring(editing._id, payload);
-      toast.success("Đã cập nhật");
-      setEditing(null);
-      setOpenForm(false);
-      await fetchList();
-    } catch (e: any) {
-      toast.error(e?.response?.data?.message || "Cập nhật thất bại");
-    }
+    await updateRecurring(editing._id, payload);
+    toast.success("Đã cập nhật định kỳ");
+    fetchList();
   };
 
-  const onDelete = async (id: string) => {
+  const handleDelete = async (id: string) => {
     if (!confirm("Xoá lịch thu/chi định kỳ?")) return;
     try {
       await deleteRecurring(id);
       toast.success("Đã xoá");
-      await fetchList();
+      fetchList();
     } catch (e: any) {
       toast.error(e?.response?.data?.message || "Xoá thất bại");
     }
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Thu/Chi định kỳ</h1>
-        <button
-          className="px-4 py-2 rounded bg-black text-white"
-          onClick={() => { setEditing(null); setOpenForm(true); }}
-        >
-          Thêm mới
-        </button>
-      </div>
+    <>
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: "easeOut" }}
+        className="space-y-6"
+      >
+        {/* HEADER */}
+        <div className="flex items-center justify-between">
+          <h1 className="text-xl font-semibold text-blue-400 tracking-wide drop-shadow-[0_0_10px_rgba(59,130,246,0.7)]">
+            ⚙️ Thu/Chi định kỳ
+          </h1>
 
+          <button
+            className="
+              rounded-lg bg-blue-600 px-4 py-2 text-white font-medium
+              hover:bg-blue-700
+              shadow-[0_0_20px_-5px_rgba(59,130,246,0.7)]
+              hover:shadow-[0_0_28px_-4px_rgba(59,130,246,0.9)]
+              transition-all duration-200
+            "
+            onClick={() => {
+              setEditing(null);
+              setOpenForm(true);
+            }}
+          >
+            + Thêm mới
+          </button>
+        </div>
+
+        {/* TABLE */}
+        <div
+          className="
+            overflow-hidden rounded-2xl border border-blue-900/40
+            bg-[#0f172a]/70 backdrop-blur-md
+            shadow-[0_0_30px_-10px_rgba(59,130,246,0.4)]
+          "
+        >
+          <table className="min-w-full text-sm">
+            <thead className="bg-[#1e293b]/70 text-gray-300">
+              <tr className="border-b border-blue-900/40">
+                <th className="p-3 text-left">Loại</th>
+                <th className="p-3 text-left">Danh mục</th>
+                <th className="p-3 text-right">Số tiền</th>
+                <th className="p-3 text-left">Chu kỳ</th>
+                <th className="p-3 text-left">Bắt đầu</th>
+                <th className="p-3 text-left">Kết thúc</th>
+                <th className="p-3 text-left">Lần chạy kế</th>
+                <th className="p-3 text-left">Ghi chú</th>
+                <th className="p-3"></th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="p-4 text-center text-gray-400">
+                    Đang tải...
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="p-4 text-center text-gray-500 italic">
+                    Chưa có lịch định kỳ
+                  </td>
+                </tr>
+              ) : (
+                rows.map((r, idx) => (
+                  <motion.tr
+                    key={r._id}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.02 }}
+                    className="border-t border-blue-900/40 hover:bg-blue-900/20 transition-colors"
+                  >
+                    {/* TYPE */}
+                    <td className="p-3">
+                      {r.type === "income" ? (
+                        <span className="text-emerald-400 font-medium drop-shadow-[0_0_5px_rgba(16,185,129,0.5)]">
+                          ↑ Thu
+                        </span>
+                      ) : (
+                        <span className="text-rose-400 font-medium drop-shadow-[0_0_5px_rgba(244,63,94,0.5)]">
+                          ↓ Chi
+                        </span>
+                      )}
+                    </td>
+
+                    {/* CATEGORY */}
+                    <td className="p-3 text-gray-200">{getCategoryName(r)}</td>
+
+                    {/* AMOUNT */}
+                    <td className="p-3 text-right font-semibold text-blue-300">
+                      {Number(r.amount).toLocaleString()}
+                    </td>
+
+                    {/* FREQUENCY */}
+                    <td className="p-3 text-gray-300 capitalize">{r.frequency}</td>
+
+                    {/* START */}
+                    <td className="p-3 text-gray-300">
+                      {parseDate(r.startDate).format("DD/MM/YYYY")}
+                    </td>
+
+                    {/* END */}
+                    <td className="p-3 text-gray-300">
+                      {r.endDate ? parseDate(r.endDate).format("DD/MM/YYYY") : "-"}
+                    </td>
+
+                    {/* NEXT RUN — FIX HOÀN TOÀN */}
+                    <td className="p-3 text-gray-300">
+                      {parseDate(r.nextRun).format("DD/MM/YYYY HH:mm")}
+                    </td>
+
+                    {/* NOTE */}
+                    <td className="p-3 text-gray-300">{r.note || "-"}</td>
+
+                    <td className="p-3">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          className="rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 hover:shadow-[0_0_15px_rgba(59,130,246,0.6)] transition-all"
+                          onClick={() => {
+                            setEditing(r);
+                            setOpenForm(true);
+                          }}
+                        >
+                          Sửa
+                        </button>
+
+                        <button
+                          className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700 hover:shadow-[0_0_15px_rgba(239,68,68,0.6)] transition-all"
+                          onClick={() => handleDelete(r._id)}
+                        >
+                          Xoá
+                        </button>
+                      </div>
+                    </td>
+                  </motion.tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </motion.div>
+
+      {/* FORM MODAL */}
       {openForm && (
         <RecurringForm
           initial={editing}
-          onSubmit={editing ? onUpdate : onCreate}
-          onCancel={() => { setOpenForm(false); setEditing(null); }}
+          onSubmit={async (payload) => {
+            if (editing) await handleUpdate(payload);
+            else await handleCreate(payload);
+            setOpenForm(false);
+            setEditing(null);
+          }}
+          onCancel={() => {
+            setOpenForm(false);
+            setEditing(null);
+          }}
         />
       )}
-
-      <div className="overflow-auto border rounded-xl">
-        <table className="min-w-full text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="text-left p-3">Loại</th>
-              <th className="text-left p-3">Danh mục</th>
-              <th className="text-right p-3">Số tiền</th>
-              <th className="text-left p-3">Chu kỳ</th>
-              <th className="text-left p-3">Bắt đầu</th>
-              <th className="text-left p-3">Kết thúc</th>
-              <th className="text-left p-3">Lần chạy kế</th>
-              <th className="text-left p-3">Ghi chú</th>
-              <th className="p-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td className="p-3" colSpan={9}>Đang tải...</td></tr>
-            ) : rows.length === 0 ? (
-              <tr><td className="p-3" colSpan={9}>Chưa có lịch định kỳ</td></tr>
-            ) : rows.map((r) => (
-              <tr key={r._id} className="border-t">
-                <td className="p-3">{r.type === "income" ? "Thu" : "Chi"}</td>
-                <td className="p-3">{getCategoryName(r)}</td>
-                <td className="p-3 text-right">{Number(r.amount).toLocaleString()}</td>
-                <td className="p-3">{r.frequency}</td>
-                <td className="p-3">{dayjs(r.startDate).format("DD/MM/YYYY")}</td>
-                <td className="p-3">{r.endDate ? dayjs(r.endDate).format("DD/MM/YYYY") : "-"}</td>
-                <td className="p-3">{dayjs(r.nextRun).format("DD/MM/YYYY HH:mm")}</td>
-                <td className="p-3">{r.note || "-"}</td>
-                <td className="p-3">
-                  <div className="flex gap-2">
-                    <button className="px-3 py-1 rounded border" onClick={() => { setEditing(r); setOpenForm(true); }}>
-                      Sửa
-                    </button>
-                    <button className="px-3 py-1 rounded border" onClick={() => onDelete(r._id)}>
-                      Xoá
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    </>
   );
 }

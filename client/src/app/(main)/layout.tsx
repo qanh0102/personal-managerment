@@ -3,9 +3,13 @@ import Footer from "@/components/Footer";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen flex flex-col pt-16">
+    <div className="min-h-screen flex flex-col bg-[#0f172a] text-gray-100">
       <Header />
-      <main className="container mx-auto flex-1 px-4 py-6">{children}</main>
+
+      <main className="flex-1 container mx-auto px-6 py-10 pt-20 scroll-pt-20">
+        {children}
+      </main>
+
       <Footer />
     </div>
   );

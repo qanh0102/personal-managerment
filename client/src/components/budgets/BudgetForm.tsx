@@ -11,6 +11,7 @@ import {
 import { createCategory, listCategories } from "@/lib/categories";
 import toast from "react-hot-toast";
 import MonthPicker from "@/components/MonthPicker";
+import { motion, AnimatePresence } from "framer-motion";
 
 type Props = {
   open: boolean;
@@ -34,6 +35,16 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
 
   const [showSuggest, setShowSuggest] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false); // ✅ để trigger hiệu ứng “save thành công”
+
+  /** Đóng form khi nhấn ESC */
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [onClose]);
 
   // Load danh mục Chi
   useEffect(() => {
@@ -84,6 +95,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
   // Submit
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
 
     let finalCategoryId = selectedCatId;
     if (!finalCategoryId && categoryInput.trim()) {
@@ -116,6 +128,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
     };
 
     try {
+      setSaving(true);
       if (initial?._id) {
         await updateBudget(initial._id, payload);
         toast.success("Đã cập nhật ngân sách");
@@ -123,133 +136,175 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
         await createBudget(payload);
         toast.success("Đã thêm ngân sách");
       }
-      onSaved();
-      onClose();
+      setSaved(true);
+      setTimeout(() => {
+        setSaved(false);
+        setSaving(false);
+        onSaved();
+        onClose();
+      }, 450);
     } catch (e) {
       console.error(e);
       toast.error("Lưu ngân sách thất bại");
+      setSaving(false);
     }
   }
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-white/5 p-5 shadow-xl backdrop-blur">
-        {/* Header */}
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">
-            {initial ? "Sửa ngân sách" : "Thêm ngân sách"}
-          </h3>
-          <button
-            className="rounded px-3 py-1 text-sm text-gray-300 hover:bg-white/10"
-            onClick={onClose}
-            aria-label="Đóng"
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <motion.div
+            className="w-full max-w-xl rounded-2xl border bg-[#1e293b]/90 p-5 shadow-2xl"
+            initial={{ scale: 0.9, opacity: 0, y: 10 }}
+            animate={{
+              scale: saved ? 0.97 : 1,
+              opacity: 1,
+              y: 0,
+              borderColor: saved ? "#22c55e" : "rgba(30,64,175,0.6)", // xanh lá khi save
+              boxShadow: saved
+                ? "0 0 25px rgba(34,197,94,0.65)"
+                : "0 0 25px rgba(59,130,246,0.3)",
+            }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            transition={{ duration: 0.25 }}
           >
-            ✕
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={submit} className="space-y-4">
-          {/* Danh mục (Chi) */}
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label className="text-sm">Danh mục (Chi)</label>
-              <span className="text-xs text-gray-400">
-                Có thể gõ để tìm / tạo mới
-              </span>
-            </div>
-            <div className="relative">
-              <input
-                ref={inputRef}
-                className="w-full rounded-lg border border-white/10 bg-gray-800 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
-                placeholder="Nhập hoặc chọn danh mục…"
-                value={categoryInput}
-                onChange={(e) => {
-                  setCategoryInput(e.target.value);
-                  setSelectedCatId("");
-                }}
-                onFocus={() => setShowSuggest(true)}
-                onBlur={() => setTimeout(() => setShowSuggest(false), 120)}
-                required
-                aria-autocomplete="list"
-                aria-expanded={showSuggest}
-              />
-              {showSuggest && suggestions.length > 0 && (
-                <div className="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-white/10 bg-gray-800/95 shadow-lg">
-                  {suggestions.map((s) => (
-                    <button
-                      key={s._id}
-                      type="button"
-                      onMouseDown={(ev) => ev.preventDefault()}
-                      onClick={() => pickSuggestion(s)}
-                      className="block w-full px-3 py-2 text-left text-gray-100 hover:bg-white/10"
-                    >
-                      {s.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Hạn mức */}
-          <div>
-            <label className="mb-1 block text-sm">Hạn mức</label>
-            <input
-              type="number"
-              min={0}
-              className="w-full rounded-lg border border-white/10 bg-gray-800 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
-              value={limitAmount}
-              onChange={(e) => setLimitAmount(Number(e.target.value))}
-              required
-            />
-            <p className="mt-1 text-xs text-gray-400">
-              Nhập số tiền tối đa chi cho kỳ tương ứng.
-            </p>
-          </div>
-
-          {/* Kỳ + Tháng áp dụng */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm">Kỳ</label>
-              <select
-                className="w-full rounded-lg border border-white/10 bg-gray-800 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-indigo-500"
-                value={period}
-                onChange={(e) => setPeriod(e.target.value as BudgetPeriod)}
+            {/* Header */}
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-blue-400">
+                {initial ? "Sửa ngân sách" : "Thêm ngân sách"}
+              </h3>
+              <button
+                className="rounded px-3 py-1 text-sm text-gray-300 hover:bg-white/10"
+                onClick={onClose}
+                aria-label="Đóng"
+                disabled={saving}
               >
-                <option value="weekly">Hàng tuần</option>
-                <option value="monthly">Hàng tháng</option>
-                <option value="yearly">Hàng năm</option>
-              </select>
+                ✕
+              </button>
             </div>
 
-            <div>
-              <label className="mb-1 block text-sm">Tháng áp dụng</label>
-              {/* Đồng bộ UI với các trang khác */}
-              <MonthPicker value={startMonth} onChange={setStartMonth} />
-            </div>
-          </div>
+            {/* Form */}
+            <form onSubmit={submit} className="space-y-4">
+              {/* Danh mục (Chi) */}
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-sm text-gray-300">Danh mục (Chi)</label>
+                  <span className="text-xs text-gray-500">
+                    Gõ để tìm hoặc tạo mới
+                  </span>
+                </div>
+                <div className="relative">
+                  <input
+                    ref={inputRef}
+                    className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+                    placeholder="Nhập hoặc chọn danh mục…"
+                    value={categoryInput}
+                    onChange={(e) => {
+                      setCategoryInput(e.target.value);
+                      setSelectedCatId("");
+                    }}
+                    onFocus={() => setShowSuggest(true)}
+                    onBlur={() => setTimeout(() => setShowSuggest(false), 120)}
+                    required
+                    disabled={saving}
+                  />
+                  {showSuggest && suggestions.length > 0 && (
+                    <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-blue-900/40 bg-[#1e293b]/95 shadow-lg">
+                      {suggestions.map((s) => (
+                        <button
+                          key={s._id}
+                          type="button"
+                          onMouseDown={(ev) => ev.preventDefault()}
+                          onClick={() => pickSuggestion(s)}
+                          className={`block w-full px-3 py-2 text-left text-gray-100 hover:bg-blue-600/30 ${
+                            s._id === selectedCatId ? "bg-blue-700/40" : ""
+                          }`}
+                        >
+                          {s.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
 
-          {/* Actions */}
-          <div className="mt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-white/10 px-4 py-2 text-gray-200 hover:bg-white/10"
-            >
-              Hủy
-            </button>
-            <button
-              type="submit"
-              className="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500"
-            >
-              {initial ? "Lưu thay đổi" : "Lưu"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              {/* Hạn mức */}
+              <div>
+                <label className="mb-1 block text-sm text-gray-300">
+                  Hạn mức chi tiêu
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+                  value={limitAmount}
+                  onChange={(e) => setLimitAmount(Number(e.target.value))}
+                  required
+                  disabled={saving}
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  Nhập số tiền tối đa chi cho kỳ tương ứng.
+                </p>
+              </div>
+
+              {/* Kỳ + Tháng áp dụng */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-sm text-gray-300">Kỳ</label>
+                  <select
+                    className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value as BudgetPeriod)}
+                    disabled={saving}
+                  >
+                    <option value="weekly">Hàng tuần</option>
+                    <option value="monthly">Hàng tháng</option>
+                    <option value="yearly">Hàng năm</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-sm text-gray-300">
+                    Tháng áp dụng
+                  </label>
+                  <MonthPicker value={startMonth} onChange={setStartMonth} />
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-lg border border-blue-900/40 px-4 py-2 text-gray-200 hover:bg-blue-900/30 transition disabled:opacity-60"
+                  disabled={saving}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 transition disabled:opacity-60"
+                  disabled={saving}
+                >
+                  {saving
+                    ? initial
+                      ? "Đang lưu..."
+                      : "Đang tạo..."
+                    : initial
+                    ? "Lưu thay đổi"
+                    : "Lưu"}
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -35,8 +35,6 @@ export default function LoginPage() {
       }
 
       setStatus({ type: "success", message: "Đăng nhập thành công ✅" });
-
-      // ⏳ Chờ 1.5 giây rồi chuyển hướng
       setTimeout(() => router.push("/dashboard"), 1500);
     } catch (error) {
       setStatus({ type: "error", message: "Lỗi kết nối tới máy chủ" });
@@ -47,54 +45,107 @@ export default function LoginPage() {
     <motion.div
       initial={{ opacity: 0, scale: 0.9, y: 30 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
-      className="bg-[#1e293b]/90 p-8 rounded-2xl border border-gray-700 shadow-[0_0_30px_-10px_rgba(59,130,246,0.5)] w-full max-w-md backdrop-blur-md"
+      transition={{ duration: 0.45, ease: "easeOut" }}
+      className="
+        bg-[#0f172a]/80 p-8 rounded-2xl w-full max-w-md mx-auto backdrop-blur-xl
+        border border-blue-900/50
+        shadow-[0_0_35px_-8px_rgba(59,130,246,0.7)]
+      "
     >
-      <h2 className="text-2xl font-bold text-center text-white mb-6">Đăng nhập</h2>
+      <h2
+        className="
+          text-2xl font-bold text-center text-blue-400 mb-7
+          drop-shadow-[0_0_12px_rgba(59,130,246,0.7)]
+        "
+      >
+        Đăng nhập
+      </h2>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <input
-          type="email"
-          name="email"
-          placeholder="Email"
-          className="w-full bg-transparent border border-gray-600 rounded-lg px-4 py-2 text-gray-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 outline-none transition"
-          onChange={handleChange}
-          required
-        />
-        <input
-          type="password"
-          name="password"
-          placeholder="Mật khẩu"
-          className="w-full bg-transparent border border-gray-600 rounded-lg px-4 py-2 text-gray-200 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 outline-none transition"
-          onChange={handleChange}
-          required
-        />
-        <button
-          type="submit"
-          className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 hover:shadow-[0_0_25px_rgba(59,130,246,0.6)] transition-all duration-200"
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* EMAIL */}
+        <div>
+          <label className="text-sm text-gray-300 block mb-1">Email</label>
+          <input
+            type="email"
+            name="email"
+            placeholder="Nhập email của bạn"
+            className="
+              w-full rounded-lg px-4 py-2
+              bg-[#0f172a]/60 text-gray-100
+              border border-blue-900/40
+              outline-none transition-all
+              focus:ring-2 focus:ring-blue-500
+              hover:border-blue-700
+            "
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        {/* PASSWORD */}
+        <div>
+          <label className="text-sm text-gray-300 block mb-1">Mật khẩu</label>
+          <input
+            type="password"
+            name="password"
+            placeholder="Nhập mật khẩu"
+            className="
+              w-full rounded-lg px-4 py-2
+              bg-[#0f172a]/60 text-gray-100
+              border border-blue-900/40
+              outline-none transition-all
+              focus:ring-2 focus:ring-blue-500
+              hover:border-blue-700
+            "
+            onChange={handleChange}
+            required
+          />
+        </div>
+
+        {/* BUTTON LOGIN */}
+        <motion.button
+          whileTap={{ scale: 0.97 }}
+          className="
+            w-full py-2 rounded-lg text-white font-medium
+            bg-blue-600 
+            hover:bg-blue-700
+            hover:shadow-[0_0_25px_rgba(59,130,246,0.8)]
+            transition-all duration-200
+          "
         >
           Đăng nhập
-        </button>
+        </motion.button>
       </form>
 
-      {/* ✅ Hiện thông báo dưới nút đăng nhập */}
+      {/* STATUS MESSAGE */}
       {status.message && (
-        <p
-          className={`text-center mt-3 text-sm ${
-            status.type === "success" ? "text-green-400" : "text-red-400"
+        <motion.p
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={`text-center mt-4 text-sm ${
+            status.type === "success"
+              ? "text-emerald-400 drop-shadow-[0_0_6px_rgba(16,185,129,0.6)]"
+              : "text-red-400 drop-shadow-[0_0_6px_rgba(239,68,68,0.6)]"
           }`}
         >
           {status.message}
-        </p>
+        </motion.p>
       )}
 
-      <div className="text-center text-sm mt-5 text-gray-400">
-        <Link href="/forgot-password" className="text-blue-400 hover:underline">
+      {/* LINKS */}
+      <div className="text-center text-sm mt-6 text-gray-400">
+        <Link
+          href="/forgot-password"
+          className="text-blue-400 hover:underline hover:text-blue-300"
+        >
           Quên mật khẩu?
         </Link>
         <br />
         Chưa có tài khoản?{" "}
-        <Link href="/register" className="text-blue-400 hover:underline">
+        <Link
+          href="/register"
+          className="text-blue-400 hover:underline hover:text-blue-300"
+        >
           Đăng ký ngay
         </Link>
       </div>

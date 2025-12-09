@@ -2,50 +2,100 @@
 
 html, body {
   height: 100%;
-  background: #0f172a;   
-  color: #e2e8f0;        
+  background: #0f172a;
+  color: #e2e8f0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-a { 
-  text-decoration: none; 
+a {
+  text-decoration: none;
 }
-
-a:hover { 
-  text-decoration: underline; 
+a:hover {
+  text-decoration: underline;
 }
 
 @media print {
   @page {
-    size: A4;
+    size: A4 portrait;
     margin: 12mm;
   }
 
-  header, footer, .no-print {
+  header,
+  footer,
+  .no-print,
+  nav,
+  aside {
     display: none !important;
+    visibility: hidden !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #printable-area,
+  #printable-area * {
+    visibility: visible !important;
+  }
+
+  #printable-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #fff !important;
+    color: #111827 !important;
+    padding: 10mm;
   }
 
   html, body {
     background: #ffffff !important;
-    color: #111827 !important; 
-  }
-
-  .backdrop-blur, .shadow, .shadow-lg, .shadow-xl {
-    box-shadow: none !important;
-    filter: none !important;
+    color: #111827 !important;
   }
 
   * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    filter: none !important;
     overflow: visible !important;
+  }
+
+  canvas,
+  svg,
+  table,
+  .chart-container,
+  .rounded-2xl,
+  .print-keep {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 
   .page-break {
     break-after: page;
+    page-break-after: always;
+  }
+
+  .print-flex {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+
+  .motion-safe {
+    transition: none !important;
+    animation: none !important;
   }
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 0.5; transform: scale(1); }
-  50% { opacity: 0.9; transform: scale(1.05); }
+  0%, 100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.05);
+  }
 }

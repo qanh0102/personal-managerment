@@ -7,6 +7,7 @@ import { deleteTransaction, listTransactions, Transaction } from "@/lib/transact
 import { listCategories } from "@/lib/categories";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import toast from "react-hot-toast";
+import { motion } from "framer-motion";
 
 type TxKind = "income" | "expense";
 
@@ -16,10 +17,8 @@ export default function TransactionsPage() {
 
   const [rows, setRows] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [openForm, setOpenForm] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
-
   const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
 
   const query = useMemo(
@@ -93,9 +92,7 @@ export default function TransactionsPage() {
     (async () => {
       cancel = (await fetchList(query, kind)) || (() => {});
     })();
-    return () => {
-      cancel();
-    };
+    return () => cancel();
   }, [month, kind]);
 
   function openCreate() {
@@ -114,8 +111,7 @@ export default function TransactionsPage() {
       await deleteTransaction(tx._id);
       toast.success("Đã xoá");
       fetchList(query, kind);
-    } catch (e) {
-      console.error(e);
+    } catch {
       toast.error("Xoá thất bại");
     }
   }
@@ -123,11 +119,8 @@ export default function TransactionsPage() {
   const getCategoryName = (tx: Transaction) => {
     const anyTx = tx as any;
     if (anyTx.categoryName) return anyTx.categoryName;
-
     const cat = anyTx.categoryId;
-    if (cat && typeof cat === "object" && "name" in cat) {
-      return (cat as any).name || "-";
-    }
+    if (cat && typeof cat === "object" && "name" in cat) return (cat as any).name || "-";
     return categoryMap[String(anyTx.categoryId)] || "-";
   };
 
@@ -135,47 +128,53 @@ export default function TransactionsPage() {
     ((tx as any).kind ?? (tx as any).type) === "income" ? "Thu" : "Chi";
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="rounded-2xl border border-white/10 bg-white/5 backdrop-blur p-3 md:p-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <h2 className="text-lg font-semibold">Giao dịch</h2>
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4 }}
+      className="space-y-6"
+    >
+      {/* Header */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h2 className="text-xl font-semibold text-blue-400 tracking-wide 
+          drop-shadow-[0_0_10px_rgba(59,130,246,0.6)]">
+          Giao dịch
+        </h2>
 
-          <div className="flex flex-wrap items-center gap-2 md:gap-3">
-            <div className="text-sm text-gray-400">Bộ lọc:</div>
+        <div className="flex flex-wrap items-center gap-3">
+          <MonthPicker value={month} onChange={setMonth} />
 
-            <div className="flex items-center gap-2">
-              <MonthPicker value={month} onChange={setMonth} />
-            </div>
+          <select
+            value={kind}
+            onChange={(e) => setKind(e.target.value as any)}
+            className="rounded-lg bg-[#0b1220]/70 border border-blue-900/40 
+                       px-3 py-2 text-gray-200 hover:border-blue-500
+                       focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+          >
+            <option value="all">Tất cả</option>
+            <option value="income">Thu</option>
+            <option value="expense">Chi</option>
+          </select>
 
-            <div className="inline-flex overflow-hidden rounded-lg border border-white/10">
-            <select
-                value={kind}
-                onChange={(e) => setKind(e.target.value as any)}
-                className="appearance-none bg-gray-900 text-gray-100 px-3 py-2 text-sm outline-none border-0 focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="all" className="bg-gray-900 text-gray-100">Tất cả</option>
-                <option value="income" className="bg-gray-900 text-gray-100">Thu</option>
-                <option value="expense" className="bg-gray-900 text-gray-100">Chi</option>
-            </select>
-
-            </div>
-
-            <button
-              onClick={openCreate}
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 active:translate-y-px"
-            >
-              Thêm giao dịch
-            </button>
-          </div>
+          <button
+            onClick={openCreate}
+            className="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-white 
+                       font-medium shadow-[0_0_22px_-4px_rgba(59,130,246,0.7)]
+                       hover:shadow-[0_0_28px_-2px_rgba(59,130,246,0.9)]
+                       transition-all"
+          >
+            + Thêm giao dịch
+          </button>
         </div>
       </div>
 
       {/* Table */}
-      <div className="overflow-auto rounded-2xl border border-white/10 bg-white/5">
+      <div className="overflow-auto rounded-2xl border border-blue-900/50 
+                      bg-[#0f172a]/60 backdrop-blur-xl
+                      shadow-[0_0_30px_-10px_rgba(59,130,246,0.5)]">
         <table className="w-full min-w-[720px] text-sm">
-          <thead className="sticky top-0 z-10 bg-black/10 backdrop-blur">
-            <tr className="text-left text-gray-300">
+          <thead>
+            <tr className="text-left text-gray-400 bg-[#1e293b]/70">
               <th className="p-3 font-medium">Ngày</th>
               <th className="p-3 font-medium">Loại</th>
               <th className="p-3 font-medium">Danh mục</th>
@@ -184,86 +183,85 @@ export default function TransactionsPage() {
               <th className="p-3"></th>
             </tr>
           </thead>
+
           <tbody>
             {loading ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <tr key={`sk-${i}`} className="border-t border-white/10 animate-pulse">
-                  <td className="p-3">
-                    <div className="h-3 w-20 rounded bg-white/10" />
-                  </td>
-                  <td className="p-3">
-                    <div className="h-3 w-16 rounded bg-white/10" />
-                  </td>
-                  <td className="p-3">
-                    <div className="h-3 w-32 rounded bg-white/10" />
-                  </td>
-                  <td className="p-3 text-right">
-                    <div className="ml-auto h-3 w-24 rounded bg-white/10" />
-                  </td>
-                  <td className="p-3">
-                    <div className="h-3 w-40 rounded bg-white/10" />
-                  </td>
-                  <td className="p-3 text-right">
-                    <div className="ml-auto h-8 w-24 rounded bg-white/10" />
-                  </td>
-                </tr>
-              ))
+              <tr>
+                <td colSpan={6} className="p-4 text-center text-gray-400">
+                  Đang tải dữ liệu…
+                </td>
+              </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td className="p-6" colSpan={6}>
-                  <div className="flex flex-col items-center justify-center gap-2 text-center">
-                    <div className="text-base font-medium">Chưa có dữ liệu</div>
-                    <button
-                      onClick={openCreate}
-                      className="mt-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-500"
-                    >
-                      Thêm giao dịch
-                    </button>
-                  </div>
+                <td colSpan={6} className="p-6 text-center text-gray-500 italic">
+                  Chưa có giao dịch
                 </td>
               </tr>
             ) : (
-              rows.map((tx, idx) => {
+              rows.map((tx, i) => {
                 const isIncome = ((tx as any).kind ?? (tx as any).type) === "income";
                 return (
-                  <tr
+                  <motion.tr
                     key={tx._id}
-                    className={`border-t border-white/10 ${
-                      idx % 2 === 0 ? "bg-white/[0.02]" : ""
-                    } hover:bg-white/[0.06]`}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.03 }}
+                    className="border-t border-blue-900/40 hover:bg-blue-900/20 
+                               transition-all"
                   >
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="p-3 text-gray-200 whitespace-nowrap">
                       {dayjs((tx as any).date).format("DD/MM/YYYY")}
                     </td>
-                    <td className="p-3 whitespace-nowrap">{getKindLabel(tx)}</td>
-                    <td className="p-3">{getCategoryName(tx)}</td>
+
+                    <td className="p-3">
+                      {isIncome ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium 
+                                         bg-emerald-500/20 border border-emerald-500/40 
+                                         text-emerald-300">
+                          Thu
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium 
+                                         bg-rose-500/20 border border-rose-500/40 
+                                         text-rose-300">
+                          Chi
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="p-3 text-gray-200">{getCategoryName(tx)}</td>
+
                     <td
                       className={`p-3 text-right font-semibold ${
                         isIncome ? "text-emerald-400" : "text-rose-400"
                       }`}
                     >
-                      {formatCurrency((tx as any).amount)}
+                      {formatCurrency((tx as any).amount)} đ
                     </td>
-                    <td className="p-3">
+
+                    <td className="p-3 text-gray-400">
                       <span className="line-clamp-1">{(tx as any).note || "-"}</span>
                     </td>
-                    <td className="p-3">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => openEdit(tx)}
-                          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-                        >
-                          Sửa giao dịch
-                        </button>
-                        <button
-                          onClick={() => handleDelete(tx)}
-                          className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
-                        >
-                          Xoá
-                        </button>
-                      </div>
+
+                    <td className="p-3 text-right">
+                      <button
+                        onClick={() => openEdit(tx)}
+                        className="mr-2 rounded bg-blue-600 px-3 py-1 text-white text-xs 
+                                   hover:bg-blue-700 hover:shadow-[0_0_15px_rgba(59,130,246,0.7)]
+                                   transition-all"
+                      >
+                        Sửa
+                      </button>
+                      <button
+                        onClick={() => handleDelete(tx)}
+                        className="rounded bg-red-600 px-3 py-1 text-white text-xs 
+                                   hover:bg-red-700 hover:shadow-[0_0_15px_rgba(248,113,113,0.6)]
+                                   transition-all"
+                      >
+                        Xoá
+                      </button>
                     </td>
-                  </tr>
+                  </motion.tr>
                 );
               })
             )}
@@ -271,6 +269,7 @@ export default function TransactionsPage() {
         </table>
       </div>
 
+      {/* Modal form */}
       <TransactionForm
         open={openForm}
         initial={editing}
@@ -280,6 +279,6 @@ export default function TransactionsPage() {
           fetchList(query, kind);
         }}
       />
-    </div>
+    </motion.div>
   );
 }

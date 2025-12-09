@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { listCategories, type Category } from "@/lib/categories";
 import type { Transaction, TransactionUpsert, TxKind } from "@/lib/transactions";
 
@@ -62,6 +63,7 @@ export default function TransactionForm({
 
     const k: TxKind =
       ((initial as any).kind ?? (initial as any).type) === "income" ? "income" : "expense";
+
     setKind(k);
     setAmount(Number((initial as any).amount || 0));
     setDate(new Date((initial as any).date).toISOString().slice(0, 10));
@@ -81,6 +83,7 @@ export default function TransactionForm({
       return;
     }
     setSaving(true);
+
     try {
       const payload: TransactionUpsert = {
         kind,
@@ -108,14 +111,27 @@ export default function TransactionForm({
   if (!open) return null;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-      <form onSubmit={onSubmit} className="space-y-4">
+    <motion.div
+      initial={{ opacity: 0, scale: 0.93, y: 20 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: "easeOut" }}
+      className="
+        rounded-2xl border border-blue-900/40 bg-[#0f172a]/80 
+        backdrop-blur-xl p-6 shadow-[0_0_35px_-8px_rgba(59,130,246,0.7)]
+        text-gray-200 space-y-5
+      "
+    >
+      <form onSubmit={onSubmit} className="space-y-5">
         {/* Thu / Chi + Số tiền */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="text-sm">Loại</label>
+            <label className="text-sm text-blue-300">Loại</label>
             <select
-              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+              className="
+                mt-1 w-full rounded-lg border border-blue-900/40 bg-[#1e293b]/60 text-gray-100
+                px-3 py-2 text-sm outline-none transition
+                focus:ring-2 focus:ring-blue-500
+              "
               value={kind}
               onChange={(e) => setKind(e.target.value as TxKind)}
             >
@@ -125,11 +141,15 @@ export default function TransactionForm({
           </div>
 
           <div>
-            <label className="text-sm">Số tiền</label>
+            <label className="text-sm text-blue-300">Số tiền</label>
             <input
               type="number"
               min={0}
-              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+              className="
+                mt-1 w-full rounded-lg border border-blue-900/40 bg-[#1e293b]/60
+                text-gray-100 px-3 py-2 text-sm outline-none transition
+                focus:ring-2 focus:ring-blue-600
+              "
               value={amount}
               onChange={(e) => setAmount(Number(e.target.value))}
               required
@@ -139,15 +159,18 @@ export default function TransactionForm({
 
         {/* Danh mục */}
         <div>
-          <label className="text-sm">Danh mục</label>
+          <label className="text-sm text-blue-300">Danh mục</label>
           <select
             value={selectedCatId}
             onChange={(e) => setSelectedCatId(e.target.value)}
-            className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+            className="
+              mt-1 w-full rounded-lg border border-blue-900/40 bg-[#1e293b]/60 text-gray-100
+              px-3 py-2 text-sm outline-none transition focus:ring-2 focus:ring-blue-500
+            "
           >
             {loadingCats && <option>Đang tải...</option>}
             {!loadingCats && cats.length === 0 && (
-              <option value="">(Chưa có danh mục — hãy thêm ở trang “Danh mục”)</option>
+              <option value="">(Chưa có danh mục — hãy thêm ở trang Danh mục)</option>
             )}
             {!loadingCats &&
               cats.map((c) => (
@@ -159,21 +182,28 @@ export default function TransactionForm({
         </div>
 
         {/* Ngày + Ghi chú */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="text-sm">Ngày</label>
+            <label className="text-sm text-blue-300">Ngày</label>
             <input
               type="date"
-              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+              className="
+                mt-1 w-full rounded-lg border border-blue-900/40 bg-[#1e293b]/60 text-gray-100
+                px-3 py-2 text-sm outline-none transition focus:ring-2 focus:ring-blue-600
+              "
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
             />
           </div>
+
           <div>
-            <label className="text-sm">Ghi chú</label>
+            <label className="text-sm text-blue-300">Ghi chú</label>
             <input
-              className="mt-1 w-full rounded border border-white/10 bg-gray-800 text-gray-100 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+              className="
+                mt-1 w-full rounded-lg border border-blue-900/40 bg-[#1e293b]/60 text-gray-100
+                px-3 py-2 text-sm outline-none transition focus:ring-2 focus:ring-blue-600
+              "
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="(tuỳ chọn)"
@@ -181,16 +211,25 @@ export default function TransactionForm({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2">
+        {/* Buttons */}
+        <div className="flex justify-end gap-3 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-white/10 px-4 py-2 text-gray-200 hover:bg-white/10"
+            className="
+              rounded-lg border border-blue-900/40 px-4 py-2 text-gray-300 
+              hover:bg-blue-900/20 transition
+            "
           >
             Hủy
           </button>
+
           <button
-            className="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="
+              rounded-lg bg-blue-600 px-4 py-2 text-white font-medium 
+              hover:bg-blue-700 shadow-[0_0_18px_rgba(59,130,246,0.7)]
+              transition disabled:opacity-50
+            "
             type="submit"
             disabled={saving}
           >
@@ -198,6 +237,6 @@ export default function TransactionForm({
           </button>
         </div>
       </form>
-    </div>
+    </motion.div>
   );
 }
