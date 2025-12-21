@@ -37,16 +37,16 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false); // ✅ để trigger hiệu ứng “save thành công”
+  const [saved, setSaved] = useState(false);
 
-  /** Đóng form khi nhấn ESC */
+  /** ESC đóng form */
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
   }, [onClose]);
 
-  // Load danh mục Chi
+  /** Load danh mục Chi */
   useEffect(() => {
     if (!open) return;
     (async () => {
@@ -55,7 +55,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
     })();
   }, [open]);
 
-  // Prefill khi mở/sửa
+  /** Prefill */
   useEffect(() => {
     if (!open) return;
     if (initial) {
@@ -79,7 +79,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
     }
   }, [open, initial]);
 
-  // Gợi ý danh mục
+  /** Gợi ý danh mục */
   const suggestions = useMemo(() => {
     const q = categoryInput.trim().toLowerCase();
     if (!q) return cats.slice(0, 8);
@@ -92,7 +92,12 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
     setShowSuggest(false);
   };
 
-  // Submit
+  const prettyLimit = useMemo(
+    () => (limitAmount > 0 ? limitAmount.toLocaleString() : "0"),
+    [limitAmount]
+  );
+
+  /** Submit */
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
@@ -117,6 +122,11 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
     if (!finalCategoryId) {
       toast.error("Vui lòng nhập hoặc chọn danh mục");
       inputRef.current?.focus();
+      return;
+    }
+
+    if (limitAmount <= 0) {
+      toast.error("Hạn mức phải lớn hơn 0");
       return;
     }
 
@@ -160,16 +170,16 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className="w-full max-w-xl rounded-2xl border bg-[#1e293b]/90 p-5 shadow-2xl"
+            className="w-full max-w-xl rounded-2xl border bg-[#0b1220]/95 p-5 shadow-2xl"
             initial={{ scale: 0.9, opacity: 0, y: 10 }}
             animate={{
               scale: saved ? 0.97 : 1,
               opacity: 1,
               y: 0,
-              borderColor: saved ? "#22c55e" : "rgba(30,64,175,0.6)", // xanh lá khi save
+              borderColor: saved ? "#22c55e" : "rgba(59,130,246,0.45)",
               boxShadow: saved
-                ? "0 0 25px rgba(34,197,94,0.65)"
-                : "0 0 25px rgba(59,130,246,0.3)",
+                ? "0 0 28px rgba(34,197,94,0.6)"
+                : "0 0 26px rgba(59,130,246,0.35)",
             }}
             exit={{ scale: 0.95, opacity: 0 }}
             transition={{ duration: 0.25 }}
@@ -182,16 +192,31 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
               <button
                 className="rounded px-3 py-1 text-sm text-gray-300 hover:bg-white/10"
                 onClick={onClose}
-                aria-label="Đóng"
                 disabled={saving}
+                aria-label="Đóng"
               >
                 ✕
               </button>
             </div>
 
+            {/* Preview */}
+            <div className="mb-4 rounded-xl border border-blue-900/40 bg-blue-900/10 p-3">
+              <div className="text-xs text-blue-300">
+                Hạn mức áp dụng ({period === "weekly"
+                  ? "Tuần"
+                  : period === "yearly"
+                  ? "Năm"
+                  : "Tháng"}{" "}
+                {startMonth})
+              </div>
+              <div className="mt-1 text-xl font-semibold text-blue-200">
+                {prettyLimit} đ
+              </div>
+            </div>
+
             {/* Form */}
             <form onSubmit={submit} className="space-y-4">
-              {/* Danh mục (Chi) */}
+              {/* Danh mục */}
               <div>
                 <div className="mb-1 flex items-center justify-between">
                   <label className="text-sm text-gray-300">Danh mục (Chi)</label>
@@ -202,7 +227,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
                 <div className="relative">
                   <input
                     ref={inputRef}
-                    className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
                     placeholder="Nhập hoặc chọn danh mục…"
                     value={categoryInput}
                     onChange={(e) => {
@@ -215,7 +240,7 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
                     disabled={saving}
                   />
                   {showSuggest && suggestions.length > 0 && (
-                    <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-blue-900/40 bg-[#1e293b]/95 shadow-lg">
+                    <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-blue-900/40 bg-[#0b1220]/95 shadow-lg">
                       {suggestions.map((s) => (
                         <button
                           key={s._id}
@@ -242,23 +267,25 @@ export default function BudgetForm({ open, initial, onClose, onSaved }: Props) {
                 <input
                   type="number"
                   min={0}
-                  className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+                  className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
                   value={limitAmount}
                   onChange={(e) => setLimitAmount(Number(e.target.value))}
                   required
                   disabled={saving}
                 />
-                <p className="mt-1 text-xs text-gray-500">
-                  Nhập số tiền tối đa chi cho kỳ tương ứng.
-                </p>
+                {limitAmount === 0 && (
+                  <p className="mt-1 text-xs text-amber-400">
+                    ⚠ Hạn mức bằng 0 sẽ không có ý nghĩa theo dõi.
+                  </p>
+                )}
               </div>
 
-              {/* Kỳ + Tháng áp dụng */}
+              {/* Kỳ + Tháng */}
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-sm text-gray-300">Kỳ</label>
                   <select
-                    className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+                    className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
                     value={period}
                     onChange={(e) => setPeriod(e.target.value as BudgetPeriod)}
                     disabled={saving}

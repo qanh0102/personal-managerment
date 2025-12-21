@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import dayjs from "dayjs";
 import MonthPicker from "@/components/MonthPicker";
-import { deleteTransaction, listTransactions, Transaction } from "@/lib/transactions";
-import { listCategories } from "@/lib/categories";
+import {
+  deleteTransaction,
+  listTransactions,
+  importTransactionsExcel,
+  downloadTransactionTemplate,
+  Transaction,
+} from "@/lib/transactions";
 import TransactionForm from "@/components/transactions/TransactionForm";
 import toast from "react-hot-toast";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 
 type TxKind = "income" | "expense";
 
@@ -17,9 +22,17 @@ export default function TransactionsPage() {
 
   const [rows, setRows] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
+
   const [openForm, setOpenForm] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
-  const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
+
+  /* ================= IMPORT EXCEL ================= */
+  const [openImport, setOpenImport] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [missingCategories, setMissingCategories] = useState<any[]>([]);
+  const [confirmCreateCat, setConfirmCreateCat] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   const query = useMemo(
     () => ({
@@ -34,65 +47,21 @@ export default function TransactionsPage() {
   const formatCurrency = (n: number | string | undefined) =>
     new Intl.NumberFormat("vi-VN").format(Number(n || 0));
 
-  async function loadCategories(currentKind: TxKind | "all") {
+  async function fetchList() {
+    setLoading(true);
     try {
-      if (currentKind === "all") {
-        const [inc, exp] = await Promise.all([
-          listCategories({ type: "income" }),
-          listCategories({ type: "expense" }),
-        ]);
-        const map: Record<string, string> = {};
-        [...inc, ...exp].forEach((c) => (map[c._id] = c.name));
-        return map;
-      } else {
-        const cats = await listCategories({ type: currentKind });
-        const map: Record<string, string> = {};
-        cats.forEach((c) => (map[c._id] = c.name));
-        return map;
-      }
-    } catch (e) {
-      toast.error("Tải danh mục thất bại");
-      return {};
+      const res = await listTransactions(query as any);
+      setRows(res.data || []);
+    } catch {
+      toast.error("Tải giao dịch thất bại");
+      setRows([]);
+    } finally {
+      setLoading(false);
     }
   }
 
-  async function fetchList(currentQuery: typeof query, currentKind: TxKind | "all") {
-    setLoading(true);
-    let alive = true;
-
-    const run = async () => {
-      try {
-        const [txRes, catMap] = await Promise.all([
-          listTransactions(currentQuery as any),
-          loadCategories(currentKind),
-        ]);
-        if (!alive) return;
-
-        const data = (txRes as any)?.data ?? (txRes as any) ?? [];
-        setRows(data);
-        setCategoryMap(catMap);
-      } catch (e: any) {
-        if (!alive) return;
-        console.error(e);
-        toast.error("Tải dữ liệu thất bại");
-        setRows([]);
-      } finally {
-        if (alive) setLoading(false);
-      }
-    };
-
-    await run();
-    return () => {
-      alive = false;
-    };
-  }
-
   useEffect(() => {
-    let cancel = () => {};
-    (async () => {
-      cancel = (await fetchList(query, kind)) || (() => {});
-    })();
-    return () => cancel();
+    fetchList();
   }, [month, kind]);
 
   function openCreate() {
@@ -110,84 +79,106 @@ export default function TransactionsPage() {
     try {
       await deleteTransaction(tx._id);
       toast.success("Đã xoá");
-      fetchList(query, kind);
+      fetchList();
     } catch {
       toast.error("Xoá thất bại");
     }
   }
 
-  const getCategoryName = (tx: Transaction) => {
-    const anyTx = tx as any;
-    if (anyTx.categoryName) return anyTx.categoryName;
-    const cat = anyTx.categoryId;
-    if (cat && typeof cat === "object" && "name" in cat) return (cat as any).name || "-";
-    return categoryMap[String(anyTx.categoryId)] || "-";
-  };
+  /* ============ IMPORT LOGIC (2 BƯỚC) ============ */
+  async function doImport(allowCreateCategory: boolean) {
+    const file = fileRef.current?.files?.[0];
+    if (!file) {
+      toast.error("Vui lòng chọn file Excel");
+      return;
+    }
 
-  const getKindLabel = (tx: Transaction) =>
-    ((tx as any).kind ?? (tx as any).type) === "income" ? "Thu" : "Chi";
+    setImporting(true);
+
+    try {
+      const res = await importTransactionsExcel(file, allowCreateCategory);
+      toast.success(`Import thành công ${res.successCount} giao dịch`);
+      setOpenImport(false);
+      setConfirmCreateCat(false);
+      setMissingCategories([]);
+      setSelectedFileName(null);
+      fetchList();
+    } catch (err: any) {
+      if (err?.response?.status === 409) {
+        setMissingCategories(err.response.data.missingCategories || []);
+        setConfirmCreateCat(true);
+      } else {
+        toast.error(err?.response?.data?.message || "Import thất bại");
+      }
+    } finally {
+      setImporting(false);
+    }
+  }
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="space-y-6"
+      className="space-y-8"
     >
-      {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h2 className="text-xl font-semibold text-blue-400 tracking-wide 
-          drop-shadow-[0_0_10px_rgba(59,130,246,0.6)]">
-          Giao dịch
+      {/* HEADER */}
+      <div>
+        <h2 className="text-2xl font-semibold text-blue-400 drop-shadow">
+          💸 Quản lý thu / chi
         </h2>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <MonthPicker value={month} onChange={setMonth} />
-
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value as any)}
-            className="rounded-lg bg-[#0b1220]/70 border border-blue-900/40 
-                       px-3 py-2 text-gray-200 hover:border-blue-500
-                       focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-          >
-            <option value="all">Tất cả</option>
-            <option value="income">Thu</option>
-            <option value="expense">Chi</option>
-          </select>
-
-          <button
-            onClick={openCreate}
-            className="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-white 
-                       font-medium shadow-[0_0_22px_-4px_rgba(59,130,246,0.7)]
-                       hover:shadow-[0_0_28px_-2px_rgba(59,130,246,0.9)]
-                       transition-all"
-          >
-            + Thêm giao dịch
-          </button>
-        </div>
+        <p className="text-sm text-gray-400">
+          Theo dõi và quản lý các giao dịch tài chính cá nhân
+        </p>
       </div>
 
-      {/* Table */}
-      <div className="overflow-auto rounded-2xl border border-blue-900/50 
-                      bg-[#0f172a]/60 backdrop-blur-xl
-                      shadow-[0_0_30px_-10px_rgba(59,130,246,0.5)]">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr className="text-left text-gray-400 bg-[#1e293b]/70">
-              <th className="p-3 font-medium">Ngày</th>
-              <th className="p-3 font-medium">Loại</th>
-              <th className="p-3 font-medium">Danh mục</th>
-              <th className="p-3 text-right font-medium">Số tiền</th>
-              <th className="p-3 font-medium">Ghi chú</th>
-              <th className="p-3"></th>
+      {/* TOOLBAR */}
+      <div className="flex flex-wrap gap-3 items-center">
+        <MonthPicker value={month} onChange={setMonth} />
+
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value as any)}
+          className="rounded-lg bg-[#020617]/70 border border-blue-900/40 px-3 py-2 text-sm text-gray-200"
+        >
+          <option value="all">Tất cả</option>
+          <option value="income">Thu</option>
+          <option value="expense">Chi</option>
+        </select>
+
+        <button
+          onClick={() => setOpenImport(true)}
+          className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-medium text-white"
+        >
+          📥 Nhập Excel
+        </button>
+
+        <button
+          onClick={openCreate}
+          className="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-medium text-white"
+        >
+          + Thêm giao dịch
+        </button>
+      </div>
+
+      {/* TABLE */}
+      <div className="overflow-hidden rounded-2xl border border-blue-900/40 bg-[#0f172a]/70">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="bg-[#1e293b]/70 text-gray-300">
+            <tr>
+              <th className="p-3">Ngày</th>
+              <th className="p-3">Loại</th>
+              <th className="p-3">Danh mục</th>
+              <th className="p-3 text-right">Số tiền</th>
+              <th className="p-3">Ghi chú</th>
+              <th className="p-3 text-right">Thao tác</th>
             </tr>
           </thead>
 
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} className="p-4 text-center text-gray-400">
+                <td colSpan={6} className="p-6 text-center text-gray-400">
                   Đang tải dữ liệu…
                 </td>
               </tr>
@@ -198,38 +189,35 @@ export default function TransactionsPage() {
                 </td>
               </tr>
             ) : (
-              rows.map((tx, i) => {
-                const isIncome = ((tx as any).kind ?? (tx as any).type) === "income";
+              rows.map((tx) => {
+                const isIncome = (tx as any).type === "income";
+                const txDate = dayjs((tx as any).date);
+                const locked = !txDate.isSame(dayjs(), "month");
+
                 return (
-                  <motion.tr
+                  <tr
                     key={tx._id}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.03 }}
-                    className="border-t border-blue-900/40 hover:bg-blue-900/20 
-                               transition-all"
+                    className="border-t border-blue-900/40 hover:bg-blue-900/20 transition"
                   >
-                    <td className="p-3 text-gray-200 whitespace-nowrap">
-                      {dayjs((tx as any).date).format("DD/MM/YYYY")}
+                    <td className="p-3">
+                      {txDate.format("DD/MM/YYYY")}
                     </td>
 
                     <td className="p-3">
-                      {isIncome ? (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-medium 
-                                         bg-emerald-500/20 border border-emerald-500/40 
-                                         text-emerald-300">
-                          Thu
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-medium 
-                                         bg-rose-500/20 border border-rose-500/40 
-                                         text-rose-300">
-                          Chi
-                        </span>
-                      )}
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                          isIncome
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-rose-500/20 text-rose-300"
+                        }`}
+                      >
+                        {isIncome ? "↑ Thu" : "↓ Chi"}
+                      </span>
                     </td>
 
-                    <td className="p-3 text-gray-200">{getCategoryName(tx)}</td>
+                    <td className="p-3 text-gray-200">
+                      {(tx as any).categoryName || "-"}
+                    </td>
 
                     <td
                       className={`p-3 text-right font-semibold ${
@@ -240,28 +228,32 @@ export default function TransactionsPage() {
                     </td>
 
                     <td className="p-3 text-gray-400">
-                      <span className="line-clamp-1">{(tx as any).note || "-"}</span>
+                      {(tx as any).note || "-"}
                     </td>
 
                     <td className="p-3 text-right">
-                      <button
-                        onClick={() => openEdit(tx)}
-                        className="mr-2 rounded bg-blue-600 px-3 py-1 text-white text-xs 
-                                   hover:bg-blue-700 hover:shadow-[0_0_15px_rgba(59,130,246,0.7)]
-                                   transition-all"
-                      >
-                        Sửa
-                      </button>
-                      <button
-                        onClick={() => handleDelete(tx)}
-                        className="rounded bg-red-600 px-3 py-1 text-white text-xs 
-                                   hover:bg-red-700 hover:shadow-[0_0_15px_rgba(248,113,113,0.6)]
-                                   transition-all"
-                      >
-                        Xoá
-                      </button>
+                      {locked ? (
+                        <span className="text-xs text-gray-500 italic">
+                          🔒 Đã khoá
+                        </span>
+                      ) : (
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => openEdit(tx)}
+                            className="rounded bg-blue-600 px-3 py-1 text-xs text-white hover:bg-blue-700"
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            onClick={() => handleDelete(tx)}
+                            className="rounded bg-red-600 px-3 py-1 text-xs text-white hover:bg-red-700"
+                          >
+                            Xoá
+                          </button>
+                        </div>
+                      )}
                     </td>
-                  </motion.tr>
+                  </tr>
                 );
               })
             )}
@@ -269,14 +261,119 @@ export default function TransactionsPage() {
         </table>
       </div>
 
-      {/* Modal form */}
+      {/* IMPORT MODAL */}
+      <AnimatePresence>
+        {openImport && (
+          <motion.div
+            className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              className="w-full max-w-lg rounded-2xl bg-[#0f172a] p-6 space-y-4"
+            >
+              <h3 className="text-lg font-semibold text-blue-400">
+                📥 Nhập giao dịch từ Excel
+              </h3>
+
+              <p className="text-sm text-gray-400">
+                File gồm: Ngày – Thu/Chi – Danh mục – Số tiền – Ghi chú
+              </p>
+
+              <button
+                onClick={downloadTransactionTemplate}
+                className="text-sm text-blue-400 underline"
+              >
+                Tải file Excel mẫu
+              </button>
+
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) =>
+                  setSelectedFileName(e.target.files?.[0]?.name || null)
+                }
+              />
+
+              {selectedFileName && (
+                <p className="text-sm text-emerald-400">
+                  📄 Đã chọn: <b>{selectedFileName}</b>
+                </p>
+              )}
+
+              {missingCategories.length > 0 && (
+                <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
+                  <p className="font-medium mb-1">
+                    Danh mục chưa tồn tại:
+                  </p>
+                  <ul className="list-disc pl-5">
+                    {missingCategories.map((c, i) => (
+                      <li key={i}>
+                        Dòng {c.row}: {c.name}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {confirmCreateCat && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
+                  <p className="font-medium mb-2">
+                    Bạn có muốn tạo các danh mục trên và tiếp tục import không?
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      onClick={() => setConfirmCreateCat(false)}
+                      className="px-3 py-1 rounded bg-gray-600 text-white"
+                    >
+                      Không
+                    </button>
+                    <button
+                      onClick={() => doImport(true)}
+                      className="px-3 py-1 rounded bg-emerald-600 text-white"
+                    >
+                      Có, tạo & import
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  onClick={() => setOpenImport(false)}
+                  className="px-4 py-2 rounded bg-gray-600 text-white"
+                >
+                  Huỷ
+                </button>
+                <button
+                  onClick={() => doImport(false)}
+                  disabled={importing || !selectedFileName}
+                  className={`px-4 py-2 rounded text-white ${
+                    importing || !selectedFileName
+                      ? "bg-gray-600"
+                      : "bg-emerald-600"
+                  }`}
+                >
+                  {importing ? "Đang import..." : "Import"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <TransactionForm
         open={openForm}
         initial={editing}
         onClose={() => setOpenForm(false)}
         onSaved={() => {
           setOpenForm(false);
-          fetchList(query, kind);
+          fetchList();
         }}
       />
     </motion.div>

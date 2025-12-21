@@ -62,4 +62,9 @@ app.use((err, req, res, next) => {
   res.status(status).json({ message: err.message || 'Internal Server Error' });
 });
 
+app.use(express.static("public"));
+
+app.use("/debts", require("./routes/debt.routes"));
+
+
 module.exports = app;

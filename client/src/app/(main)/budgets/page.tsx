@@ -54,7 +54,7 @@ export default function BudgetsPage() {
   async function handleDelete(b: Budget) {
     if (!confirm("Xoá ngân sách này?")) return;
     await deleteBudget(b._id);
-    toast.success("Đã xoá");
+    toast.success("Đã xoá ngân sách");
     fetchList();
   }
 
@@ -68,33 +68,41 @@ export default function BudgetsPage() {
   const periodLabel = (p: BudgetPeriod) =>
     p === "weekly" ? "Hàng tuần" : p === "yearly" ? "Hàng năm" : "Hàng tháng";
 
+  const periodBadge = (p: BudgetPeriod) =>
+    p === "weekly"
+      ? "bg-purple-500/15 text-purple-400"
+      : p === "yearly"
+      ? "bg-amber-500/15 text-amber-400"
+      : "bg-blue-500/15 text-blue-400";
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: "easeOut" }}
+      transition={{ duration: 0.4 }}
       className="space-y-8"
     >
-      {/* Header */}
+      {/* HEADER */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <h2 className="text-xl font-semibold text-blue-400 tracking-wide 
-                       drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]">
-          💰 Quản lý ngân sách
-        </h2>
+        <div>
+          <h2 className="text-xl font-semibold text-blue-400 tracking-wide">
+            Quản lý ngân sách
+          </h2>
+          <p className="text-sm text-gray-400 mt-1">
+            Theo dõi và kiểm soát chi tiêu theo từng danh mục
+          </p>
+        </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-sm text-gray-300">Tháng:</span>
           <MonthPicker value={month} onChange={setMonth} />
-
           <motion.button
             whileTap={{ scale: 0.95 }}
             onClick={openCreate}
             className="
               rounded-lg bg-blue-600 px-4 py-2 text-white font-medium
-              shadow-[0_0_20px_-5px_rgba(59,130,246,0.6)]
               hover:bg-blue-700
-              hover:shadow-[0_0_28px_-4px_rgba(59,130,246,0.8)]
-              transition-all duration-200
+              shadow-[0_0_18px_rgba(59,130,246,0.55)]
+              transition
             "
           >
             + Thêm ngân sách
@@ -102,23 +110,15 @@ export default function BudgetsPage() {
         </div>
       </div>
 
-      {/* Table container */}
-      <div
-        className="
-          overflow-hidden rounded-2xl 
-          border border-blue-900/40 
-          bg-[#0f172a]/70 backdrop-blur-md
-          shadow-[0_0_30px_-10px_rgba(59,130,246,0.35)]
-          transition-all duration-300
-        "
-      >
+      {/* TABLE */}
+      <div className="overflow-hidden rounded-2xl border border-blue-900/40 bg-[#0f172a]/70 backdrop-blur-md">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-gray-400 bg-[#1e293b]/70 border-b border-blue-900/40">
               <th className="p-3 font-medium">Danh mục</th>
               <th className="p-3 font-medium">Hạn mức</th>
               <th className="p-3 font-medium">Kỳ</th>
-              <th className="p-3 font-medium">Tháng áp dụng</th>
+              <th className="p-3 font-medium">Tháng</th>
               <th className="p-3"></th>
             </tr>
           </thead>
@@ -133,48 +133,52 @@ export default function BudgetsPage() {
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={5} className="p-4 text-center text-gray-500 italic">
-                  Chưa có dữ liệu ngân sách
+                  Chưa có ngân sách nào
                 </td>
               </tr>
             ) : (
               rows.map((b, i) => (
                 <motion.tr
                   key={b._id}
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.03 }}
+                  transition={{ delay: i * 0.025 }}
                   className="
                     border-t border-blue-900/40
                     hover:bg-blue-900/20
-                    transition-colors cursor-pointer
+                    transition-colors
                   "
                 >
-                  <td className="p-3 text-gray-200">{getCategoryName(b)}</td>
+                  <td className="p-3 text-gray-200">
+                    {getCategoryName(b)}
+                  </td>
+
                   <td className="p-3 font-semibold text-blue-400">
                     {Number(b.limitAmount || 0).toLocaleString()} đ
                   </td>
-                  <td className="p-3 text-gray-300">{periodLabel(b.period)}</td>
+
+                  <td className="p-3">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs ${periodBadge(
+                        b.period
+                      )}`}
+                    >
+                      {periodLabel(b.period)}
+                    </span>
+                  </td>
+
                   <td className="p-3 text-gray-300">{b.startMonth}</td>
 
-                  <td className="p-3 text-right">
+                  <td className="p-3 text-right space-x-2">
                     <button
                       onClick={() => openEdit(b)}
-                      className="
-                        mr-2 rounded bg-blue-600 px-3 py-1 text-white 
-                        hover:bg-blue-700 transition-all 
-                        hover:shadow-[0_0_15px_rgba(59,130,246,0.6)]
-                      "
+                      className="px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 transition"
                     >
                       Sửa
                     </button>
-
                     <button
                       onClick={() => handleDelete(b)}
-                      className="
-                        rounded bg-red-600 px-3 py-1 text-white 
-                        hover:bg-red-700 transition-all
-                        hover:shadow-[0_0_15px_rgba(239,68,68,0.6)]
-                      "
+                      className="px-3 py-1 rounded bg-red-600 text-white hover:bg-red-700 transition"
                     >
                       Xoá
                     </button>

@@ -1,15 +1,23 @@
 "use client";
-import { motion } from "framer-motion";
+
+import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export default function RegisterPage() {
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
-  const [status, setStatus] = useState<{ type: "success" | "error" | ""; message: string }>({
-    type: "",
-    message: "",
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
   });
+
+  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<{
+    type: "success" | "error" | "";
+    message: string;
+  }>({ type: "", message: "" });
+
   const router = useRouter();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -17,6 +25,9 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+
+    setLoading(true);
     setStatus({ type: "", message: "" });
 
     try {
@@ -30,38 +41,50 @@ export default function RegisterPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setStatus({ type: "error", message: data.message || "Đăng ký thất bại" });
+        setStatus({
+          type: "error",
+          message: data.message || "Đăng ký không thành công.",
+        });
         return;
       }
 
-      setStatus({ type: "success", message: "Tạo tài khoản thành công ✅" });
+      setStatus({
+        type: "success",
+        message: "Tạo tài khoản thành công. Đang chuyển hướng…",
+      });
 
-      setTimeout(() => router.push("/login"), 1500);
-    } catch (error) {
-      setStatus({ type: "error", message: "Lỗi kết nối tới máy chủ" });
+      setTimeout(() => router.push("/login"), 1200);
+    } catch {
+      setStatus({
+        type: "error",
+        message: "Không thể kết nối tới máy chủ.",
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.9, y: 30 }}
+      initial={{ opacity: 0, scale: 0.94, y: 24 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: "easeOut" }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
       className="
-        bg-[#0f172a]/80 p-8 rounded-2xl w-full max-w-md mx-auto backdrop-blur-xl
-        border border-blue-900/50
-        shadow-[0_0_35px_-8px_rgba(59,130,246,0.7)]
+        w-full max-w-md mx-auto p-8 rounded-2xl
+        backdrop-blur-xl bg-[#0b1220]/85
+        border border-blue-900/40
+        shadow-[0_0_32px_-6px_rgba(59,130,246,0.6)]
       "
     >
-      <h2
-        className="
-          text-2xl font-bold text-center text-blue-400 mb-7
-          drop-shadow-[0_0_12px_rgba(59,130,246,0.7)]
-        "
-      >
-        Tạo tài khoản mới
+      {/* TITLE */}
+      <h2 className="text-2xl font-semibold text-center text-blue-400 mb-2">
+        Tạo tài khoản
       </h2>
+      <p className="text-center text-sm text-gray-400 mb-6">
+        Đăng ký để bắt đầu quản lý cá nhân
+      </p>
 
+      {/* FORM */}
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* NAME */}
         <div>
@@ -69,17 +92,19 @@ export default function RegisterPage() {
           <input
             type="text"
             name="name"
-            placeholder="Nhập họ tên"
+            placeholder="Nguyễn Văn A"
+            value={form.name}
+            onChange={handleChange}
+            disabled={loading}
+            required
             className="
               w-full rounded-lg px-4 py-2
               bg-[#0f172a]/60 text-gray-100
               border border-blue-900/40
-              outline-none transition-all
+              outline-none transition
               focus:ring-2 focus:ring-blue-500
-              hover:border-blue-700
+              disabled:opacity-60
             "
-            onChange={handleChange}
-            required
           />
         </div>
 
@@ -89,17 +114,19 @@ export default function RegisterPage() {
           <input
             type="email"
             name="email"
-            placeholder="Nhập email"
+            placeholder="email@example.com"
+            value={form.email}
+            onChange={handleChange}
+            disabled={loading}
+            required
             className="
               w-full rounded-lg px-4 py-2
               bg-[#0f172a]/60 text-gray-100
               border border-blue-900/40
-              outline-none transition-all
+              outline-none transition
               focus:ring-2 focus:ring-blue-500
-              hover:border-blue-700
+              disabled:opacity-60
             "
-            onChange={handleChange}
-            required
           />
         </div>
 
@@ -110,54 +137,66 @@ export default function RegisterPage() {
             type="password"
             name="password"
             placeholder="Tối thiểu 6 ký tự"
+            value={form.password}
+            onChange={handleChange}
+            disabled={loading}
+            minLength={6}
+            required
             className="
               w-full rounded-lg px-4 py-2
               bg-[#0f172a]/60 text-gray-100
               border border-blue-900/40
-              outline-none transition-all
+              outline-none transition
               focus:ring-2 focus:ring-blue-500
-              hover:border-blue-700
+              disabled:opacity-60
             "
-            onChange={handleChange}
-            required
           />
+          <p className="mt-1 text-xs text-gray-500">
+            Mật khẩu phải có ít nhất 6 ký tự.
+          </p>
         </div>
 
-        {/* SUBMIT BUTTON */}
+        {/* SUBMIT */}
         <motion.button
+          type="submit"
           whileTap={{ scale: 0.97 }}
+          disabled={loading}
           className="
-            w-full py-2 rounded-lg text-white font-medium
-            bg-blue-600 
-            hover:bg-blue-700
-            hover:shadow-[0_0_25px_rgba(59,130,246,0.8)]
-            transition-all duration-200
+            w-full py-2 rounded-lg font-medium text-white
+            bg-blue-600 hover:bg-blue-700
+            transition
+            disabled:opacity-60 disabled:cursor-not-allowed
           "
         >
-          Đăng ký
+          {loading ? "Đang tạo tài khoản..." : "Đăng ký"}
         </motion.button>
       </form>
 
       {/* STATUS MESSAGE */}
-      {status.message && (
-        <motion.p
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`text-center mt-4 text-sm ${
-            status.type === "success"
-              ? "text-emerald-400 drop-shadow-[0_0_6px_rgba(16,185,129,0.6)]"
-              : "text-red-400 drop-shadow-[0_0_6px_rgba(239,68,68,0.6)]"
-          }`}
-        >
-          {status.message}
-        </motion.p>
-      )}
+      <AnimatePresence>
+        {status.message && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className={`mt-4 text-center text-sm rounded-lg px-3 py-2
+              ${
+                status.type === "success"
+                  ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/30"
+                  : "text-red-400 bg-red-500/10 border border-red-500/30"
+              }`}
+          >
+            {status.message}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
+      {/* LINKS */}
       <div className="text-center text-sm mt-6 text-gray-400">
         Đã có tài khoản?{" "}
         <Link
           href="/login"
-          className="text-blue-400 hover:underline hover:text-blue-300"
+          className="text-blue-400 hover:text-blue-300 transition"
         >
           Đăng nhập
         </Link>

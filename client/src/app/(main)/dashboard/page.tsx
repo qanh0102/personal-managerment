@@ -5,16 +5,30 @@ import Protected from "@/components/Protected";
 import dayjs from "dayjs";
 import LineIncomeExpense, { LinePoint } from "@/components/charts/LineIncomeExpense";
 import PieTopExpenses from "@/components/charts/PieTopExpenses";
-import { getSummary, getFlow, getExpenseByCategory } from "@/lib/reports";
+import {
+  getSummary,
+  getFlow,
+  getExpenseByCategory,
+  getBudgetUsage,
+  getOverallBalance,
+  type BudgetUsage,
+} from "@/lib/reports";
 import MonthPicker from "@/components/MonthPicker";
 import { motion } from "framer-motion";
+import BudgetUsageTable from "@/components/budgets/BudgetUsageTable";
 
 export default function DashboardPage() {
   const [month, setMonth] = useState(dayjs().format("YYYY-MM"));
   const [loading, setLoading] = useState(true);
+
   const [totals, setTotals] = useState({ income: 0, expense: 0 });
-  const [balance, setBalance] = useState(0);
-  const [topExpenses, setTopExpenses] = useState<{ categoryName: string; total: number }[]>([]);
+  const [balance, setBalance] = useState(0); // số dư tháng
+  const [overallBalance, setOverallBalance] = useState(0); // 🔥 tổng số dư
+
+  const [topExpenses, setTopExpenses] = useState<
+    { categoryName: string; total: number }[]
+  >([]);
+  const [budgetUsage, setBudgetUsage] = useState<BudgetUsage[]>([]);
   const [series, setSeries] = useState<{
     incomeSeries: { date: string; total: number }[];
     expenseSeries: { date: string; total: number }[];
@@ -23,7 +37,10 @@ export default function DashboardPage() {
   const reportRef = useRef<HTMLDivElement>(null);
 
   const from = useMemo(() => dayjs(month + "-01").format("YYYY-MM-DD"), [month]);
-  const to = useMemo(() => dayjs(month + "-01").endOf("month").format("YYYY-MM-DD"), [month]);
+  const to = useMemo(
+    () => dayjs(month + "-01").endOf("month").format("YYYY-MM-DD"),
+    [month]
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -31,16 +48,20 @@ export default function DashboardPage() {
 
     (async () => {
       try {
-        const [s, f, byCat] = await Promise.all([
+        const [s, f, byCat, bu, ob] = await Promise.all([
           getSummary(month),
           getFlow({ from, to, granularity: "day" }),
           getExpenseByCategory(month),
+          getBudgetUsage(month),
+          getOverallBalance(), // 🔥 API tổng số dư
         ]);
 
         if (!mounted) return;
 
         setTotals(s.totals);
         setBalance(s.balance);
+        setOverallBalance(ob.overallBalance);
+
         setTopExpenses(
           (byCat.data || []).map((x) => ({
             categoryName: x.categoryName || x.name || "-",
@@ -49,6 +70,7 @@ export default function DashboardPage() {
         );
 
         setSeries(f);
+        setBudgetUsage(bu || []);
       } catch (e) {
         console.error(e);
       } finally {
@@ -95,8 +117,10 @@ export default function DashboardPage() {
       >
         {/* HEADER */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between no-print">
-          <h2 className="text-2xl font-semibold text-blue-400 tracking-wide 
-                         drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]">
+          <h2
+            className="text-2xl font-semibold text-blue-400 tracking-wide 
+                         drop-shadow-[0_0_12px_rgba(59,130,246,0.6)]"
+          >
             📊 Báo cáo tổng quan
           </h2>
 
@@ -125,21 +149,26 @@ export default function DashboardPage() {
           className="space-y-8 print:space-y-4 print:bg-white print:text-black"
         >
           {/* KPI CARDS */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             {[
               { label: "Tổng Thu", value: totals.income, color: "text-emerald-400" },
               { label: "Tổng Chi", value: totals.expense, color: "text-rose-400" },
               {
-                label: "Số Dư",
+                label: "Số dư tháng",
                 value: balance,
                 color: balance >= 0 ? "text-emerald-400" : "text-rose-400",
+              },
+              {
+                label: "Tổng số dư",
+                value: overallBalance,
+                color: overallBalance >= 0 ? "text-emerald-400" : "text-rose-400",
               },
             ].map((kpi, i) => (
               <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.1 }}
+                transition={{ delay: i * 0.08 }}
                 className="
                   rounded-2xl border border-blue-900/40 
                   bg-[#0f172a]/70 backdrop-blur-md p-5
@@ -149,7 +178,9 @@ export default function DashboardPage() {
                   print:border-gray-300 print:bg-white
                 "
               >
-                <p className="text-sm text-gray-400 print:text-gray-600">{kpi.label}</p>
+                <p className="text-sm text-gray-400 print:text-gray-600">
+                  {kpi.label}
+                </p>
                 <p className={`mt-2 text-3xl font-semibold ${kpi.color} print:text-black`}>
                   {loading ? "..." : kpi.value.toLocaleString()}
                 </p>
@@ -157,9 +188,31 @@ export default function DashboardPage() {
             ))}
           </div>
 
+          {/* BUDGET USAGE */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.18 }}
+            className="
+              rounded-2xl border border-blue-900/40 
+              bg-[#1e293b]/60 backdrop-blur-sm p-5
+              shadow-[0_0_25px_-8px_rgba(59,130,246,0.35)]
+              print:border-gray-300 print:bg-white
+            "
+          >
+            <h3 className="mb-3 text-base font-semibold text-blue-400 print:text-black">
+              📌 So sánh ngân sách
+            </h3>
+
+            {loading ? (
+              <p className="text-sm text-gray-400 print:text-gray-700">Đang tải...</p>
+            ) : (
+              <BudgetUsageTable data={budgetUsage} />
+            )}
+          </motion.div>
+
           {/* CHARTS */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {/* LINE CHART */}
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -177,7 +230,6 @@ export default function DashboardPage() {
               <LineIncomeExpense data={merged} />
             </motion.div>
 
-            {/* PIE CHART */}
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -195,87 +247,6 @@ export default function DashboardPage() {
               <PieTopExpenses data={topExpenses} />
             </motion.div>
           </div>
-
-          {/* DAILY DETAIL */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="
-              rounded-2xl border border-blue-900/40 
-              bg-[#1e293b]/60 backdrop-blur-sm p-5
-              shadow-[0_0_25px_-8px_rgba(59,130,246,0.35)]
-              print:border-gray-300 print:bg-white
-            "
-          >
-            <h3 className="mb-3 text-base font-semibold text-gray-200 print:text-black">
-              📅 Thu / Chi theo ngày
-            </h3>
-
-            <div className="overflow-auto print:overflow-visible">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-gray-400 print:text-gray-700">
-                    <th className="p-2">Ngày</th>
-                    <th className="p-2">Thu</th>
-                    <th className="p-2">Chi</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {merged.map((d) => (
-                    <tr
-                      key={d.date}
-                      className="border-t border-blue-900/40 print:border-gray-300"
-                    >
-                      <td className="p-2">{dayjs(d.date).format("DD/MM")}</td>
-                      <td className="p-2 text-emerald-400 print:text-emerald-700">
-                        {d.income.toLocaleString()}
-                      </td>
-                      <td className="p-2 text-rose-400 print:text-rose-700">
-                        {d.expense.toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </motion.div>
-
-          {/* TOP EXPENSES */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35 }}
-            className="
-              rounded-2xl border border-blue-900/40 
-              bg-[#1e293b]/60 backdrop-blur-sm p-5
-              shadow-[0_0_25px_-8px_rgba(59,130,246,0.35)]
-              print:border-gray-300 print:bg-white
-            "
-          >
-            <h3 className="mb-3 text-base font-semibold text-gray-200 print:text-black">
-              💸 Top chi tiêu
-            </h3>
-
-            <ul className="space-y-2 text-sm">
-              {topExpenses.slice(0, 5).map((x, i) => (
-                <li
-                  key={i}
-                  className="
-                    flex justify-between border-b border-blue-900/40 
-                    py-1 text-gray-300 
-                    print:border-gray-300 print:text-black
-                  "
-                >
-                  <span>{x.categoryName}</span>
-                  <span className="text-rose-400 print:text-rose-700">
-                    {x.total.toLocaleString()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </motion.div>
         </div>
       </motion.div>
     </Protected>

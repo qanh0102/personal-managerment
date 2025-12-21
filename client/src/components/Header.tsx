@@ -14,7 +14,9 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // LOAD USER
+  /* =======================
+     LOAD USER
+  ======================= */
   useEffect(() => {
     (async () => {
       try {
@@ -26,14 +28,16 @@ export default function Header() {
     })();
   }, []);
 
-  // CLOSE DROPDOWN WHEN CLICK OUTSIDE
+  /* =======================
+     CLOSE DROPDOWN ON OUTSIDE CLICK
+  ======================= */
   useEffect(() => {
     if (!menuOpen) return;
-    function handle(e: any) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+    const handle = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
-    }
+    };
     document.addEventListener("mousedown", handle);
     return () => document.removeEventListener("mousedown", handle);
   }, [menuOpen]);
@@ -43,24 +47,30 @@ export default function Header() {
     router.replace("/login");
   }
 
-  // HIDE HEADER ON AUTH PAGES
+  /* =======================
+     HIDE HEADER ON AUTH PAGES
+  ======================= */
   if (
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset")
-  )
+  ) {
     return null;
+  }
 
-  // NAV
+  /* =======================
+     NAV CONFIG
+  ======================= */
   const navs = useMemo(
     () => [
       { href: "/", label: "Trang chủ" },
       { href: "/tasks", label: "Công việc" },
-      { href: "/transactions", label: "Thu/Chi" },
+      { href: "/transactions", label: "Thu / Chi" },
       { href: "/categories", label: "Danh mục" },
       { href: "/budgets", label: "Ngân sách" },
       { href: "/recurring", label: "Định kỳ" },
+      { href: "/debts", label: "Khoản vay" },
     ],
     []
   );
@@ -68,65 +78,55 @@ export default function Header() {
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
-  const letter =
-    user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";
+  const letter = user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";
 
   return (
     <motion.header
-      initial={{ opacity: 0, y: -18 }}
+      initial={{ opacity: 0, y: -14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: "easeOut" }}
+      transition={{ duration: 0.3, ease: "easeOut" }}
       className="
-        fixed top-0 left-0 right-0 h-16 z-50
-        backdrop-blur-xl bg-[#0f172a]/70
+        fixed top-0 left-0 right-0 z-50 h-16
+        backdrop-blur-xl bg-[#0b1220]/80
         border-b border-blue-900/40
-        shadow-[0_0_35px_-10px_rgba(59,130,246,0.7)]
+        shadow-[0_0_30px_-12px_rgba(59,130,246,0.6)]
       "
     >
-      <div
-        className="
-          max-w-7xl mx-auto h-full flex items-center justify-between px-6
-        "
-      >
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-6">
         {/* LOGO */}
         <Link
           href="/"
           className="
-            text-xl font-bold tracking-wide select-none
-            bg-gradient-to-r from-pink-400 via-violet-400 to-blue-400
-            bg-clip-text text-transparent 
-            drop-shadow-[0_0_12px_rgba(168,85,247,0.9)]
-            hover:drop-shadow-[0_0_16px_rgba(168,85,247,1)]
-            transition-all duration-200
+            text-lg font-semibold tracking-wide select-none
+            bg-gradient-to-r from-blue-400 via-indigo-400 to-violet-400
+            bg-clip-text text-transparent
+            hover:brightness-110 transition
           "
         >
           Personal Management
         </Link>
 
-        {/* NAV */}
-        <nav className="hidden md:flex gap-8">
+        {/* NAV (DESKTOP) */}
+        <nav className="hidden md:flex items-center gap-6">
           {navs.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               className={`
-                relative text-sm font-medium px-1 pb-1 transition
+                relative text-sm font-medium transition
                 ${
                   isActive(item.href)
-                    ? "text-violet-400 drop-shadow-[0_0_8px_rgba(139,92,246,0.7)]"
-                    : "text-gray-300 hover:text-violet-300"
+                    ? "text-blue-400"
+                    : "text-gray-300 hover:text-blue-300"
                 }
               `}
             >
               {item.label}
-
               {isActive(item.href) && (
                 <span
                   className="
-                    absolute left-0 right-0 -bottom-1 h-[2px]
-                    bg-gradient-to-r from-fuchsia-500 to-violet-400
-                    shadow-[0_0_8px_rgba(168,85,247,0.9)]
-                    rounded-full
+                    absolute -bottom-2 left-0 right-0 mx-auto h-[2px] w-6
+                    rounded-full bg-blue-500
                   "
                 />
               )}
@@ -136,66 +136,65 @@ export default function Header() {
 
         {/* USER MENU */}
         <div className="relative" ref={menuRef}>
-          <motion.div
-            whileHover={{ scale: 1.06, rotate: 2 }}
+          <motion.button
+            whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => setMenuOpen((x) => !x)}
-            className="flex items-center gap-3 cursor-pointer select-none"
+            className="
+              flex items-center gap-3 rounded-full
+              px-2 py-1 hover:bg-white/5 transition
+            "
           >
-            {/* Avatar (Letter) */}
+            {/* Avatar */}
             <div
               className="
-                w-11 h-11 rounded-full flex items-center justify-center
-                bg-gradient-to-br from-pink-500 via-purple-500 to-indigo-500
-                text-white font-semibold text-lg
-                border border-white/10
-                shadow-[0_0_22px_rgba(167,139,250,0.9)]
+                flex h-10 w-10 items-center justify-center rounded-full
+                bg-gradient-to-br from-indigo-500 to-violet-500
+                text-white font-semibold
+                shadow-[0_0_18px_rgba(99,102,241,0.6)]
               "
             >
               {letter}
             </div>
 
-            <p className="text-gray-200 text-sm font-medium">
-              Hi,{" "}
-              <span className="text-pink-400 font-semibold">
-                {user?.name}
-              </span>
-            </p>
-          </motion.div>
+            <span className="hidden sm:block text-sm text-gray-200">
+              {user?.name}
+            </span>
+          </motion.button>
 
           {/* DROPDOWN */}
           <AnimatePresence>
             {menuOpen && (
               <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.95 }}
+                initial={{ opacity: 0, y: -6, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.95 }}
-                transition={{ duration: 0.16 }}
+                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                transition={{ duration: 0.15 }}
                 className="
-                  absolute right-0 mt-3 w-52 rounded-xl overflow-hidden
-                  bg-[#1e1b4b]/90 backdrop-blur-xl
-                  border border-violet-600/40
-                  shadow-[0_0_25px_rgba(167,139,250,0.55)]
+                  absolute right-0 mt-3 w-52 overflow-hidden rounded-xl
+                  bg-[#0f172a]/95 backdrop-blur-xl
+                  border border-blue-900/40
+                  shadow-[0_0_24px_rgba(59,130,246,0.45)]
                 "
               >
                 <Link
                   href="/profile"
                   className="
-                    block px-4 py-3 text-sm text-gray-100 
-                    hover:bg-violet-600/30 transition
+                    block px-4 py-3 text-sm text-gray-100
+                    hover:bg-blue-600/20 transition
                   "
                 >
-                  👤 Hồ sơ cá nhân
+                  Hồ sơ cá nhân
                 </Link>
 
                 <button
                   onClick={onLogout}
                   className="
                     w-full text-left px-4 py-3 text-sm text-red-400
-                    hover:bg-red-600/25 transition
+                    hover:bg-red-600/20 transition
                   "
                 >
-                  🔓 Đăng xuất
+                  Đăng xuất
                 </button>
               </motion.div>
             )}

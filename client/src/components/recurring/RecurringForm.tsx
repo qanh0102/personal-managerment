@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dayjs from "dayjs";
 import { motion } from "framer-motion";
 
@@ -13,10 +13,25 @@ type Props = {
   onCancel: () => void;
 };
 
-// Hàm format ngày chuẩn YYYY-MM-DD
+// format YYYY-MM-DD
 function fmtDate(v: string | undefined) {
   if (!v) return undefined;
   return dayjs(v).format("YYYY-MM-DD");
+}
+
+function freqLabel(f: Frequency) {
+  switch (f) {
+    case "daily":
+      return "Hàng ngày";
+    case "weekly":
+      return "Hàng tuần";
+    case "monthly":
+      return "Hàng tháng";
+    case "yearly":
+      return "Hàng năm";
+    default:
+      return "";
+  }
 }
 
 export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
@@ -33,7 +48,9 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
     return "";
   });
 
-  const [amount, setAmount] = useState<string>(initial ? String(initial.amount) : "");
+  const [amount, setAmount] = useState<string>(
+    initial ? String(initial.amount) : ""
+  );
   const [note, setNote] = useState<string>(initial?.note ?? "");
   const [frequency, setFrequency] = useState<Frequency>(
     (initial?.frequency as Frequency) ?? "monthly"
@@ -51,7 +68,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
 
   const [saving, setSaving] = useState(false);
 
-  // load categories
+  // load categories theo loại
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -78,8 +95,8 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
       amount,
       note,
       frequency,
-      startDate: fmtDate(startDate)!, // luôn required
-      endDate: fmtDate(endDate), // optional
+      startDate: fmtDate(startDate)!,
+      endDate: fmtDate(endDate),
     };
 
     setSaving(true);
@@ -90,6 +107,17 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
     }
   }
 
+  // ===== PREVIEW =====
+  const prettyAmount = useMemo(
+    () => (amount ? Number(amount).toLocaleString() : "0"),
+    [amount]
+  );
+
+  const selectedCat = useMemo(
+    () => cats.find((c) => c._id === categoryId),
+    [cats, categoryId]
+  );
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
       <motion.form
@@ -98,7 +126,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95 }}
         transition={{ duration: 0.25 }}
-        className="w-full max-w-lg space-y-4 rounded-2xl border border-blue-900/40 bg-[#1e293b]/90 p-5 shadow-2xl"
+        className="w-full max-w-lg space-y-4 rounded-2xl border border-blue-900/40 bg-[#0b1220]/95 p-5 shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -114,6 +142,35 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
           </button>
         </div>
 
+        {/* Preview */}
+        <div
+          className={`rounded-xl border p-3 text-sm
+            ${
+              type === "income"
+                ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-300"
+                : "border-rose-600/40 bg-rose-600/10 text-rose-300"
+            }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="text-xs opacity-80">Xem trước</div>
+            <span className="text-xs rounded-full px-2 py-0.5 bg-black/30">
+              {type === "income" ? "Thu" : "Chi"}
+            </span>
+          </div>
+          <div className="mt-1 font-semibold">
+            {prettyAmount} đ • {freqLabel(frequency)}
+          </div>
+          <div className="text-xs opacity-80">
+            {selectedCat?.name || "Chưa chọn danh mục"}
+          </div>
+          <div className="mt-1 text-xs opacity-70">
+            Áp dụng từ {dayjs(startDate).format("DD/MM/YYYY")}
+            {endDate
+              ? ` đến ${dayjs(endDate).format("DD/MM/YYYY")}`
+              : " (không giới hạn)"}
+          </div>
+        </div>
+
         {/* TYPE + CATEGORY */}
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-sm text-gray-300">
@@ -121,7 +178,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
             <select
               value={type}
               onChange={(e) => setType(e.target.value as CategoryKind)}
-              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
             >
               <option value="expense">Chi</option>
               <option value="income">Thu</option>
@@ -133,7 +190,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
               required
             >
               <option value="">-- Chọn --</option>
@@ -155,7 +212,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
               min={0}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
               required
             />
           </label>
@@ -165,7 +222,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
             <select
               value={frequency}
               onChange={(e) => setFrequency(e.target.value as Frequency)}
-              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
             >
               <option value="daily">Hàng ngày</option>
               <option value="weekly">Hàng tuần</option>
@@ -183,7 +240,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
               required
             />
           </label>
@@ -194,7 +251,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+              className="rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
             />
           </label>
         </div>
@@ -205,7 +262,7 @@ export default function RecurringForm({ initial, onSubmit, onCancel }: Props) {
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
+            className="rounded-lg border border-blue-900/40 bg-[#0f172a]/80 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
             placeholder="Ví dụ: tiền thuê nhà, lương..."
           />
         </label>

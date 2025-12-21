@@ -1,9 +1,10 @@
 const Task = require('../models/Task');
 
-/** Create */
+/** Create task */
 const createTask = async (req, res) => {
   try {
     const { title, description, status, priority, dueDate, tags } = req.body;
+
     const task = await Task.create({
       userId: req.userId,
       title,
@@ -13,13 +14,14 @@ const createTask = async (req, res) => {
       dueDate: dueDate ? new Date(dueDate) : undefined,
       tags
     });
+
     res.status(201).json({ data: task });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-/** List + filter + paginate */
+/** List task + filter + paginate */
 const getTasks = async (req, res) => {
   try {
     const {
@@ -38,12 +40,14 @@ const getTasks = async (req, res) => {
     if (status) filter.status = status;
     if (priority) filter.priority = priority;
 
+    // Lọc theo hạn công việc
     if (dueFrom || dueTo) {
       filter.dueDate = {};
       if (dueFrom) filter.dueDate.$gte = new Date(dueFrom);
       if (dueTo) filter.dueDate.$lte = new Date(dueTo);
     }
 
+    // Lọc theo tag
     if (tags) {
       const arr = tags.split(',').map(s => s.trim()).filter(Boolean);
       if (arr.length) filter.tags = { $all: arr };
@@ -51,15 +55,15 @@ const getTasks = async (req, res) => {
 
     let query = Task.find(filter);
 
+    // Tìm kiếm theo text
     if (q && q.trim()) {
-      // ưu tiên text search khi có index text
       query = Task.find({
         ...filter,
         $text: { $search: q.trim() }
       });
     }
 
-    // sort: "-dueDate" hoặc "createdAt"
+    // Sắp xếp kết quả
     const sortObj = {};
     if (sort) {
       const fields = sort.split(',').map(s => s.trim());
@@ -94,39 +98,67 @@ const getTasks = async (req, res) => {
   }
 };
 
-/** Get by id */
+/** Get task by id */
 const getTaskById = async (req, res) => {
   try {
-    const task = await Task.findOne({ _id: req.params.id, userId: req.userId });
-    if (!task) return res.status(404).json({ message: 'Không tìm thấy task' });
+    const task = await Task.findOne({
+      _id: req.params.id,
+      userId: req.userId
+    });
+
+    if (!task) {
+      return res.status(404).json({ message: 'Không tìm thấy task' });
+    }
+
     res.json({ data: task });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-/** Update */
+/** Update task */
 const updateTask = async (req, res) => {
   try {
+    const task = await Task.findOne({
+      _id: req.params.id,
+      userId: req.userId
+    });
+
+    if (!task) {
+      return res.status(404).json({ message: 'Không tìm thấy task' });
+    }
+
+    // Không cho chỉnh sửa task đã quá hạn
+    if (task.status === 'overdue') {
+      return res.status(403).json({
+        message: 'Task đã quá hạn, không thể chỉnh sửa'
+      });
+    }
+
     const payload = { ...req.body };
     if (payload.dueDate) payload.dueDate = new Date(payload.dueDate);
-    const task = await Task.findOneAndUpdate(
-      { _id: req.params.id, userId: req.userId },
-      { $set: payload },
-      { new: true }
-    );
-    if (!task) return res.status(404).json({ message: 'Không tìm thấy task' });
+
+    Object.assign(task, payload);
+    await task.save();
+
     res.json({ data: task });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-/** Delete */
+/** Delete task */
 const deleteTask = async (req, res) => {
   try {
-    const task = await Task.findOneAndDelete({ _id: req.params.id, userId: req.userId });
-    if (!task) return res.status(404).json({ message: 'Không tìm thấy task' });
+    const task = await Task.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.userId
+    });
+
+    if (!task) {
+      return res.status(404).json({ message: 'Không tìm thấy task' });
+    }
+
     res.json({ message: 'Đã xoá' });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -137,15 +169,41 @@ const deleteTask = async (req, res) => {
 const updateStatus = async (req, res) => {
   try {
     const { status } = req.body;
+
     if (!['todo', 'doing', 'done'].includes(status)) {
       return res.status(400).json({ message: 'Trạng thái không hợp lệ' });
     }
-    const task = await Task.findOneAndUpdate(
-      { _id: req.params.id, userId: req.userId },
-      { $set: { status } },
-      { new: true }
-    );
-    if (!task) return res.status(404).json({ message: 'Không tìm thấy task' });
+
+    const task = await Task.findOne({
+      _id: req.params.id,
+      userId: req.userId
+    });
+
+    if (!task) {
+      return res.status(404).json({ message: 'Không tìm thấy task' });
+    }
+
+    // Không cho đổi trạng thái nếu task đã quá hạn
+    if (task.status === 'overdue') {
+      return res.status(403).json({
+        message: 'Task đã quá hạn, không thể thay đổi trạng thái'
+      });
+    }
+
+    // Không cho hoàn thành nếu đã quá hạn theo thời gian
+    if (
+      status === 'done' &&
+      task.dueDate &&
+      task.dueDate < new Date()
+    ) {
+      return res.status(403).json({
+        message: 'Task đã quá hạn, không thể đánh dấu hoàn thành'
+      });
+    }
+
+    task.status = status;
+    await task.save();
+
     res.json({ data: task });
   } catch (err) {
     res.status(500).json({ message: err.message });

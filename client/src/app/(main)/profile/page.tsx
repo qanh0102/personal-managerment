@@ -15,12 +15,18 @@ export default function ProfilePage() {
   // UPDATE NAME
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<{ type: "success" | "error" | ""; text: string }>({
+    type: "",
+    text: "",
+  });
 
   // PASSWORD
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
-  const [pwMsg, setPwMsg] = useState("");
+  const [pwMsg, setPwMsg] = useState<{ type: "success" | "error" | ""; text: string }>({
+    type: "",
+    text: "",
+  });
   const [changingPw, setChangingPw] = useState(false);
 
   useEffect(() => {
@@ -34,33 +40,37 @@ export default function ProfilePage() {
     })();
   }, []);
 
-  async function saveName(e: any) {
+  async function saveName(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return setMsg("Tên không được để trống");
+    if (!name.trim())
+      return setMsg({ type: "error", text: "Tên không được để trống" });
 
     setSaving(true);
-    setMsg("");
+    setMsg({ type: "", text: "" });
 
     try {
       const res = await api.put("/auth/update-name", { name: name.trim() });
       setUser(res.data.user);
-      setMsg("Cập nhật thành công!");
+      setMsg({ type: "success", text: "Cập nhật tên thành công" });
 
-      // ✨ Refresh toàn bộ trang → Header update ngay
+      // refresh header
       setTimeout(() => router.refresh(), 300);
     } catch {
-      setMsg("Lỗi server");
+      setMsg({ type: "error", text: "Lỗi máy chủ" });
     }
 
     setSaving(false);
   }
 
-  async function savePassword(e: any) {
+  async function savePassword(e: React.FormEvent) {
     e.preventDefault();
-    setPwMsg("");
+    setPwMsg({ type: "", text: "" });
 
-    if (!currentPw || !newPw) return setPwMsg("Điền đủ thông tin");
-    if (newPw.length < 6) return setPwMsg("Mật khẩu mới ≥ 6 ký tự");
+    if (!currentPw || !newPw)
+      return setPwMsg({ type: "error", text: "Vui lòng nhập đầy đủ thông tin" });
+
+    if (newPw.length < 6)
+      return setPwMsg({ type: "error", text: "Mật khẩu mới tối thiểu 6 ký tự" });
 
     setChangingPw(true);
 
@@ -70,109 +80,134 @@ export default function ProfilePage() {
         newPassword: newPw,
       });
 
-      setPwMsg("Đổi mật khẩu thành công!");
+      setPwMsg({ type: "success", text: "Đổi mật khẩu thành công" });
       setCurrentPw("");
       setNewPw("");
     } catch (err: any) {
-      setPwMsg(err?.response?.data?.message || "Lỗi server");
+      setPwMsg({
+        type: "error",
+        text: err?.response?.data?.message || "Lỗi máy chủ",
+      });
     }
 
     setChangingPw(false);
   }
 
   if (loading)
-    return <div className="mt-32 text-center text-gray-400">Đang tải...</div>;
+    return <div className="mt-32 text-center text-gray-400">Đang tải…</div>;
 
   const avatarLetter = user?.name?.charAt(0)?.toUpperCase() || "U";
 
+  const Badge = ({ type, text }: any) =>
+    text ? (
+      <div
+        className={`text-sm text-center px-3 py-2 rounded-lg
+          ${
+            type === "success"
+              ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/30"
+              : "text-rose-400 bg-rose-500/10 border border-rose-500/30"
+          }`}
+      >
+        {text}
+      </div>
+    ) : null;
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
-      className="
-        max-w-xl mx-auto mt-28 p-8
-        rounded-2xl bg-white/5 backdrop-blur-2xl
-        border border-white/10
-        shadow-[0_0_20px_rgba(255,255,255,0.05)]
-      "
+      transition={{ duration: 0.4 }}
+      className="max-w-2xl mx-auto mt-24 space-y-8"
     >
-      <h1 className="text-center text-2xl font-semibold text-white mb-8">
-        Hồ sơ cá nhân
-      </h1>
-
-      {/* USER CARD */}
+      {/* HEADER */}
       <div
         className="
-          flex items-center gap-4 p-4 rounded-xl mb-10
-          bg-white/5 border border-white/10
+          rounded-2xl border border-blue-900/40
+          bg-[#0f172a]/70 backdrop-blur-md p-6
+          shadow-[0_0_30px_-10px_rgba(59,130,246,0.35)]
+          flex items-center gap-5
         "
       >
         <div
           className="
-            w-14 h-14 rounded-full flex items-center justify-center
-            text-lg font-semibold text-white
-            bg-gradient-to-br from-pink-500 to-indigo-500
-            shadow-[0_0_18px_rgba(167,139,250,0.7)]
+            w-16 h-16 rounded-full flex items-center justify-center
+            bg-gradient-to-br from-pink-500 via-purple-500 to-indigo-500
+            text-white text-xl font-semibold
+            shadow-[0_0_22px_rgba(167,139,250,0.8)]
           "
         >
           {avatarLetter}
         </div>
 
         <div>
-          <p className="text-base font-medium text-white">{user?.name}</p>
-          <p className="text-gray-400 text-sm">{user?.email}</p>
+          <p className="text-lg font-medium text-white">{user?.name}</p>
+          <p className="text-sm text-gray-400">{user?.email}</p>
         </div>
       </div>
 
       {/* CHANGE NAME */}
-      <div className="mb-10">
-        <h2 className="text-white text-base font-medium mb-2">
-          Đổi tên hiển thị
+      <div
+        className="
+          rounded-2xl border border-blue-900/40
+          bg-[#0f172a]/70 backdrop-blur-md p-6
+          shadow-[0_0_25px_-10px_rgba(59,130,246,0.3)]
+        "
+      >
+        <h2 className="text-base font-semibold text-blue-400 mb-3">
+          Thông tin hiển thị
         </h2>
 
-        <form onSubmit={saveName} className="space-y-3">
+        <form onSubmit={saveName} className="space-y-4">
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
+            disabled={saving}
             className="
               w-full px-4 py-2 rounded-lg
-              bg-white/5 text-white
-              border border-white/10
-              focus:ring-2 focus:ring-blue-400 outline-none
+              bg-[#020617]/60 text-white
+              border border-blue-900/40
+              focus:ring-2 focus:ring-blue-500 outline-none
             "
           />
 
           <button
             disabled={saving}
             className="
-              w-full py-2 rounded-lg text-white font-medium
-              bg-gradient-to-r from-blue-600 to-violet-600
-              hover:opacity-90 transition disabled:opacity-50
+              w-full py-2 rounded-lg font-medium text-white
+              bg-blue-600 hover:bg-blue-700 transition
+              disabled:opacity-60
             "
           >
-            {saving ? "Đang lưu..." : "Lưu tên"}
+            {saving ? "Đang lưu..." : "Lưu thay đổi"}
           </button>
 
-          {msg && <p className="text-center text-blue-300 text-sm">{msg}</p>}
+          <Badge {...msg} />
         </form>
       </div>
 
       {/* CHANGE PASSWORD */}
-      <div>
-        <h2 className="text-white text-base font-medium mb-2">
-          Đổi mật khẩu
+      <div
+        className="
+          rounded-2xl border border-blue-900/40
+          bg-[#0f172a]/70 backdrop-blur-md p-6
+          shadow-[0_0_25px_-10px_rgba(59,130,246,0.3)]
+        "
+      >
+        <h2 className="text-base font-semibold text-blue-400 mb-3">
+          Bảo mật tài khoản
         </h2>
 
-        <form onSubmit={savePassword} className="space-y-3">
+        <form onSubmit={savePassword} className="space-y-4">
           <input
             type="password"
             placeholder="Mật khẩu hiện tại"
             value={currentPw}
             onChange={(e) => setCurrentPw(e.target.value)}
             className="
-              w-full px-4 py-2 rounded-lg bg-white/5 text-white
-              border border-white/10 focus:ring-2 focus:ring-pink-400
+              w-full px-4 py-2 rounded-lg
+              bg-[#020617]/60 text-white
+              border border-blue-900/40
+              focus:ring-2 focus:ring-rose-500 outline-none
             "
           />
 
@@ -182,25 +217,26 @@ export default function ProfilePage() {
             value={newPw}
             onChange={(e) => setNewPw(e.target.value)}
             className="
-              w-full px-4 py-2 rounded-lg bg-white/5 text-white
-              border border-white/10 focus:ring-2 focus:ring-pink-400
+              w-full px-4 py-2 rounded-lg
+              bg-[#020617]/60 text-white
+              border border-blue-900/40
+              focus:ring-2 focus:ring-rose-500 outline-none
             "
           />
 
           <button
             disabled={changingPw}
             className="
-              w-full py-2 rounded-lg text-white font-medium
+              w-full py-2 rounded-lg font-medium text-white
               bg-gradient-to-r from-pink-600 to-purple-600
-              hover:opacity-90 transition disabled:opacity-50
+              hover:opacity-90 transition
+              disabled:opacity-60
             "
           >
             {changingPw ? "Đang đổi..." : "Đổi mật khẩu"}
           </button>
 
-          {pwMsg && (
-            <p className="text-center text-pink-300 text-sm">{pwMsg}</p>
-          )}
+          <Badge {...pwMsg} />
         </form>
       </div>
     </motion.div>

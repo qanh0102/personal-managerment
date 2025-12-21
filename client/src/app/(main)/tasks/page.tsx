@@ -368,27 +368,35 @@ export default function TasksPage() {
                           </td>
                           <td className="p-3 text-right">
                             <div className="flex justify-end gap-2">
-                              {t.status !== "done" && (
+                                {/* Hoàn thành: ẩn nếu quá hạn */}
+                                {t.status !== "done" && !isOverdue && (
+                                  <button
+                                    onClick={() => onMarkDone(t._id)}
+                                    className="rounded bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700 hover:shadow-[0_0_12px_rgba(16,185,129,0.7)] transition-all"
+                                  >
+                                    Hoàn thành
+                                  </button>
+                                )}
+
+                                {/* Sửa: ẩn nếu quá hạn */}
+                                {!isOverdue && (
+                                  <button
+                                    onClick={() => setEditItem(t)}
+                                    className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 hover:shadow-[0_0_12px_rgba(59,130,246,0.7)] transition-all"
+                                  >
+                                    Sửa
+                                  </button>
+                                )}
+
+                                {/* Xoá: luôn hiển thị */}
                                 <button
-                                  onClick={() => onMarkDone(t._id)}
-                                  className="rounded bg-emerald-600 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-700 hover:shadow-[0_0_12px_rgba(16,185,129,0.7)] transition-all"
+                                  onClick={() => onDelete(t._id)}
+                                  className="rounded bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700 hover:shadow-[0_0_12px_rgba(248,113,113,0.7)] transition-all"
                                 >
-                                  Hoàn thành
+                                  Xoá
                                 </button>
-                              )}
-                              <button
-                                onClick={() => setEditItem(t)}
-                                className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700 hover:shadow-[0_0_12px_rgba(59,130,246,0.7)] transition-all"
-                              >
-                                Sửa
-                              </button>
-                              <button
-                                onClick={() => onDelete(t._id)}
-                                className="rounded bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-700 hover:shadow-[0_0_12px_rgba(248,113,113,0.7)] transition-all"
-                              >
-                                Xoá
-                              </button>
-                            </div>
+                              </div>
+
                           </td>
                         </motion.tr>
                       );

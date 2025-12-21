@@ -34,7 +34,7 @@ const parseDate = (value: any) => {
     ],
     true
   );
-  return d.isValid() ? d : dayjs(value); 
+  return d.isValid() ? d : dayjs(value);
 };
 
 export default function RecurringPage() {
@@ -93,9 +93,14 @@ export default function RecurringPage() {
       >
         {/* HEADER */}
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-blue-400 tracking-wide drop-shadow-[0_0_10px_rgba(59,130,246,0.7)]">
-            ⚙️ Thu/Chi định kỳ
-          </h1>
+          <div>
+            <h1 className="text-xl font-semibold text-blue-400 tracking-wide drop-shadow-[0_0_10px_rgba(59,130,246,0.7)]">
+              ⚙️ Thu / Chi định kỳ
+            </h1>
+            <p className="text-sm text-gray-400">
+              Tự động ghi nhận các khoản thu chi theo chu kỳ
+            </p>
+          </div>
 
           <button
             className="
@@ -110,7 +115,7 @@ export default function RecurringPage() {
               setOpenForm(true);
             }}
           >
-            + Thêm mới
+            + Thêm định kỳ
           </button>
         </div>
 
@@ -133,7 +138,7 @@ export default function RecurringPage() {
                 <th className="p-3 text-left">Kết thúc</th>
                 <th className="p-3 text-left">Lần chạy kế</th>
                 <th className="p-3 text-left">Ghi chú</th>
-                <th className="p-3"></th>
+                <th className="p-3 text-right">Thao tác</th>
               </tr>
             </thead>
 
@@ -162,18 +167,20 @@ export default function RecurringPage() {
                     {/* TYPE */}
                     <td className="p-3">
                       {r.type === "income" ? (
-                        <span className="text-emerald-400 font-medium drop-shadow-[0_0_5px_rgba(16,185,129,0.5)]">
+                        <span className="text-emerald-400 font-medium">
                           ↑ Thu
                         </span>
                       ) : (
-                        <span className="text-rose-400 font-medium drop-shadow-[0_0_5px_rgba(244,63,94,0.5)]">
+                        <span className="text-rose-400 font-medium">
                           ↓ Chi
                         </span>
                       )}
                     </td>
 
                     {/* CATEGORY */}
-                    <td className="p-3 text-gray-200">{getCategoryName(r)}</td>
+                    <td className="p-3 text-gray-200">
+                      {getCategoryName(r)}
+                    </td>
 
                     {/* AMOUNT */}
                     <td className="p-3 text-right font-semibold text-blue-300">
@@ -181,7 +188,9 @@ export default function RecurringPage() {
                     </td>
 
                     {/* FREQUENCY */}
-                    <td className="p-3 text-gray-300 capitalize">{r.frequency}</td>
+                    <td className="p-3 text-gray-300 capitalize">
+                      {r.frequency}
+                    </td>
 
                     {/* START */}
                     <td className="p-3 text-gray-300">
@@ -190,21 +199,29 @@ export default function RecurringPage() {
 
                     {/* END */}
                     <td className="p-3 text-gray-300">
-                      {r.endDate ? parseDate(r.endDate).format("DD/MM/YYYY") : "-"}
+                      {r.endDate
+                        ? parseDate(r.endDate).format("DD/MM/YYYY")
+                        : "-"}
                     </td>
 
-                    {/* NEXT RUN — FIX HOÀN TOÀN */}
-                    <td className="p-3 text-gray-300">
+                    {/* NEXT RUN */}
+                    <td className="p-3 text-violet-300 font-medium">
                       {parseDate(r.nextRun).format("DD/MM/YYYY HH:mm")}
                     </td>
 
                     {/* NOTE */}
-                    <td className="p-3 text-gray-300">{r.note || "-"}</td>
+                    <td className="p-3 text-gray-400">
+                      {r.note || "-"}
+                    </td>
 
-                    <td className="p-3">
+                    {/* ACTION */}
+                    <td className="p-3 text-right w-[140px]">
                       <div className="flex justify-end gap-2">
                         <button
-                          className="rounded bg-blue-600 px-3 py-1 text-white hover:bg-blue-700 hover:shadow-[0_0_15px_rgba(59,130,246,0.6)] transition-all"
+                          className="
+                            min-w-[56px] rounded bg-blue-600 px-3 py-1 text-white
+                            hover:bg-blue-700 transition
+                          "
                           onClick={() => {
                             setEditing(r);
                             setOpenForm(true);
@@ -214,7 +231,10 @@ export default function RecurringPage() {
                         </button>
 
                         <button
-                          className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700 hover:shadow-[0_0_15px_rgba(239,68,68,0.6)] transition-all"
+                          className="
+                            min-w-[56px] rounded bg-red-600 px-3 py-1 text-white
+                            hover:bg-red-700 transition
+                          "
                           onClick={() => handleDelete(r._id)}
                         >
                           Xoá

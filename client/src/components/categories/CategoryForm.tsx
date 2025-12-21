@@ -13,6 +13,7 @@ import {
   createCategory,
   getKind,
   updateCategory,
+  listCategories,
 } from "@/lib/categories";
 
 const schema = z.object({
@@ -33,7 +34,8 @@ export default function CategoryForm({
   onSaved: () => void;
 }) {
   const [loading, setLoading] = useState(false);
-  const [saved, setSaved] = useState(false); // ✅ Hiệu ứng lưu thành công
+  const [saved, setSaved] = useState(false);
+  const [existingNames, setExistingNames] = useState<string[]>([]);
 
   const defaultValues: FormValues = useMemo(
     () => ({
@@ -48,22 +50,42 @@ export default function CategoryForm({
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues,
   });
 
+  const watchName = watch("name");
+  const watchType = watch("type");
+
+  // Load danh mục hiện có để cảnh báo trùng
+  useEffect(() => {
+    if (!open) return;
+    (async () => {
+      const data = await listCategories({ limit: 200 } as any);
+      setExistingNames(
+        (data || []).map((c: any) => `${c.type}:${c.name.toLowerCase()}`)
+      );
+    })();
+  }, [open]);
+
   useEffect(() => {
     if (open) reset(defaultValues);
   }, [open, defaultValues, reset]);
 
-  // Đóng form bằng phím ESC
+  // ESC đóng form
   useEffect(() => {
     const handler = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
+
+  const isDuplicated =
+    watchName &&
+    existingNames.includes(`${watchType}:${watchName.toLowerCase()}`) &&
+    watchName !== initial?.name;
 
   async function onSubmit(values: FormValues) {
     try {
@@ -76,7 +98,6 @@ export default function CategoryForm({
         toast.success("Tạo danh mục thành công");
       }
 
-      // ✅ Hiệu ứng “save thành công”
       setSaved(true);
       setTimeout(() => {
         setSaved(false);
@@ -102,16 +123,16 @@ export default function CategoryForm({
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className="w-full max-w-md rounded-2xl border bg-[#1e293b]/90 p-5 shadow-2xl"
+            className="w-full max-w-md rounded-2xl border bg-[#0b1220]/95 p-5 shadow-2xl"
             initial={{ scale: 0.9, opacity: 0, y: 10 }}
             animate={{
               scale: saved ? 0.97 : 1,
               opacity: 1,
               y: 0,
-              borderColor: saved ? "#22c55e" : "rgba(30,64,175,0.6)",
+              borderColor: saved ? "#22c55e" : "rgba(59,130,246,0.45)",
               boxShadow: saved
-                ? "0 0 25px rgba(34,197,94,0.65)"
-                : "0 0 25px rgba(59,130,246,0.3)",
+                ? "0 0 28px rgba(34,197,94,0.6)"
+                : "0 0 26px rgba(59,130,246,0.35)",
             }}
             exit={{ scale: 0.95, opacity: 0 }}
             transition={{ duration: 0.25 }}
@@ -130,6 +151,24 @@ export default function CategoryForm({
               </button>
             </div>
 
+            {/* Preview */}
+            <div
+              className={`mb-4 rounded-xl border p-3 text-sm
+                ${
+                  watchType === "income"
+                    ? "border-emerald-600/40 bg-emerald-600/10 text-emerald-300"
+                    : "border-rose-600/40 bg-rose-600/10 text-rose-300"
+                }`}
+            >
+              <div className="text-xs opacity-80">Xem trước danh mục</div>
+              <div className="mt-1 font-semibold">
+                {watchName || "Tên danh mục"}
+              </div>
+              <div className="text-xs opacity-70">
+                {watchType === "income" ? "Danh mục Thu" : "Danh mục Chi"}
+              </div>
+            </div>
+
             {/* Form */}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {/* Loại Thu / Chi */}
@@ -137,11 +176,9 @@ export default function CategoryForm({
                 name="type"
                 control={control}
                 render={({ field }) => (
-                  <div className="grid grid-cols-2 gap-2" role="radiogroup">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      role="radio"
-                      aria-checked={field.value === "income"}
                       onClick={() => field.onChange("income")}
                       className={`rounded-lg border p-2 transition text-sm font-medium
                         ${
@@ -154,8 +191,6 @@ export default function CategoryForm({
                     </button>
                     <button
                       type="button"
-                      role="radio"
-                      aria-checked={field.value === "expense"}
                       onClick={() => field.onChange("expense")}
                       className={`rounded-lg border p-2 transition text-sm font-medium
                         ${
@@ -172,15 +207,23 @@ export default function CategoryForm({
 
               {/* Tên danh mục */}
               <div>
-                <label className="mb-1 block text-sm text-gray-300">Tên danh mục</label>
+                <label className="mb-1 block text-sm text-gray-300">
+                  Tên danh mục
+                </label>
                 <input
                   {...register("name")}
                   className="w-full rounded-lg border border-blue-900/40 bg-[#0f172a]/70 px-3 py-2 text-gray-100 outline-none focus:ring-2 focus:ring-blue-600"
                   placeholder="Nhập tên danh mục..."
                   disabled={loading}
                 />
+                {isDuplicated && (
+                  <p className="mt-1 text-xs text-amber-400">
+                    ⚠ Danh mục này đã tồn tại (cùng loại Thu/Chi)
+                  </p>
+                )}
               </div>
 
+              {/* Actions */}
               <div className="mt-4 flex justify-end gap-2">
                 <button
                   type="button"
